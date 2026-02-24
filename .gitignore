@@ -1,0 +1,42 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[codz]
+*$py.class
+
+# Distribution / packaging
+build/
+dist/
+*.egg-info/
+.eggs/
+.installed.cfg
+MANIFEST
+
+# Environments
+.venv/
+.env
+.envrc
+
+# Jupyter / Notebooks
+.ipynb_checkpoints
+
+# Logs / runtime artifacts
+*.log
+logs/
+
+# OS / IDE files
+.DS_Store
+Thumbs.db
+.vscode/
+
+# Data outputs
+data/
+outputs/
+*.parquet
+*.csv
+*.jsonl
+*.sqlite3
+*.db
+*.h5
+*.duckdb
+*.ddb
+
