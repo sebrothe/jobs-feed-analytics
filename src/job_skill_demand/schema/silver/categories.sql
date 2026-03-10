@@ -6,5 +6,5 @@ CREATE TABLE IF NOT EXISTS silver.categories (
     code TEXT,
     name TEXT,
     description TEXT,
-    score TEXT,
+    score TEXT
 );

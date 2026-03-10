@@ -3,5 +3,5 @@ CREATE TABLE IF NOT EXISTS silver.occupations (
     sist_endret TIMESTAMPTZ,
     row_number INTEGER,
     level1 TEXT,
-    level2 TEXT,
+    level2 TEXT
 );

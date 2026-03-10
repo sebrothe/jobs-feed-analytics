@@ -1,60 +1,102 @@
 import requests
-from dotenv import set_key, load_dotenv
 import os
+import re
 import logging
-
-from job_skill_demand.utils.paths import _find_env_path
+from job_skill_demand.utils.timestamp import to_rfc1123
 
 logger = logging.getLogger(__name__)
 
+TOKEN_URL = os.getenv(
+    key="TOKEN_URL", default="https://pam-stilling-feed.nav.no/api/publicToken"
+)
 
-def _fetch_api_token(token_url: str) -> str:
-    response = requests.get(token_url, timeout=10)
+
+def _fetch_api_token() -> str:
+    """Fetch a new API token from the token endpoint.
+
+    Makes a request to the token URL and extracts the token from the last line
+    of the response.
+
+    Returns:
+        str: The API authentication token.
+
+    Raises:
+        ValueError: If the response is empty or the token line is blank.
+        requests.exceptions.RequestException: If the HTTP request fails.
+    """
+    token_url = TOKEN_URL
+    response = requests.get(url=token_url, timeout=60)
     response.raise_for_status()
-    token = response.text.strip().split("\n")[-1]
-    if not token:
-        raise ValueError("Empty token received")
-    return token
+    lines = response.text.strip().splitlines()
+    if not lines:
+        raise ValueError("Empty token response")
 
-
-def _update_api_token(token_url: str, env_filename: str = ".env") -> str:
-    env_path = _find_env_path(env_filename)
-    token = _fetch_api_token(token_url=token_url)
-
-    env_path.parent.mkdir(parents=True, exist_ok=True)
-    set_key(env_path, "API_TOKEN", token)
-    os.environ["API_TOKEN"] = token
-
-    logger.info(f"API token updated in {env_path}")
+    token = lines[-1].strip()
+    if not re.fullmatch(r"[A-Za-z0-9._\-]+", token):
+        raise ValueError("Invalid token format")
     return token
 
 
 def _load_api_token(
-    token_url: str, env_filename: str = ".env", refresh_token: bool = False
-) -> str | None:
-    env_path = _find_env_path(env_filename)
+    refresh_token: bool = False,
+) -> str:
+    """Load or refresh the API token.
 
-    load_dotenv(dotenv_path=env_path, override=True)
+    Retrieves the API token from environment variable, or fetches a new one
+    if refresh_token is True or the environment variable is not set.
 
-    token = os.getenv("API_TOKEN")
+    Args:
+        refresh_token: If True, fetch a new token and update the environment.
+            Defaults to False.
+
+    Returns:
+        str: The API authentication token.
+    """
+    token = os.getenv(key="API_TOKEN", default=None)
+
     if refresh_token or not token:
-        return _update_api_token(token_url=token_url, env_filename=env_filename)
+        token = _fetch_api_token()
+        os.environ["API_TOKEN"] = token
+        logger.info("Token updated")
     return token
 
 
 def _construct_auth_headers(
-    token_url: str,
     refresh_token: bool = False,
     last_modified: str | None = None,
     etag: str | None = None,
 ) -> dict:
+    """Construct HTTP headers for API requests.
+
+    Builds authorization headers with optional conditional request headers
+    for caching support (If-Modified-Since, If-None-Match).
+
+    Args:
+        refresh_token: If True, fetch a new token for the Bearer auth.
+            Defaults to False.
+        last_modified: RFC 1123 formatted timestamp for If-Modified-Since
+            header. Will be converted to RFC 1123 format if needed.
+            Defaults to None.
+        etag: Entity tag value for If-None-Match header. Defaults to None.
+
+    Returns:
+        dict: Headers dictionary with Authorization, Accept, and optional
+            conditional request headers.
+    """
+    token = _load_api_token(refresh_token=refresh_token)
     headers = {
         "Accept": "application/json",
-        "Authorization": f"Bearer {_load_api_token(token_url=token_url, refresh_token=refresh_token)}",
+        "Authorization": f"Bearer {token}",
     }
 
+    # Convert last_modified to RFC 1123 format if provided
     if last_modified:
-        headers["If-Modified-Since"] = last_modified
+        rfc1123_last_modified = to_rfc1123(last_modified)
+        if rfc1123_last_modified:
+            headers["If-Modified-Since"] = rfc1123_last_modified
+            logger.debug(f"Set If-Modified-Since: {rfc1123_last_modified}")
+
+    # etag should already be a string from the API response, but keep as-is
     if etag:
         headers["If-None-Match"] = etag
 
@@ -63,15 +105,32 @@ def _construct_auth_headers(
 
 def _fetch_feed_url(
     url: str,
-    token_url: str,
     last_modified: str | None = None,
     etag: str | None = None,
-    timeout: int = 15,
+    timeout: int = 60,
 ) -> requests.Response:
+    """Fetch content from a feed URL with conditional request support.
+
+    Makes HTTP GET requests with authentication headers and conditional caching
+    headers. Automatically retries with token refresh on 401 Unauthorized.
+
+    Args:
+        url: The URL to fetch from.
+        last_modified: Optional last-modified timestamp for conditional
+            requests. Defaults to None.
+        etag: Optional entity tag for conditional requests. Defaults to None.
+        timeout: Request timeout in seconds. Defaults to 60.
+
+    Returns:
+        requests.Response: The HTTP response object (status codes 200 or 304).
+
+    Raises:
+        requests.exceptions.HTTPError: If status code is not 200 or 304 after
+        retries.
+    """
     response = requests.get(
-        url,
+        url=url,
         headers=_construct_auth_headers(
-            token_url=token_url,
             refresh_token=False,
             last_modified=last_modified,
             etag=etag,
@@ -80,9 +139,8 @@ def _fetch_feed_url(
     )
     if response.status_code == 401:
         response = requests.get(
-            url,
+            url=url,
             headers=_construct_auth_headers(
-                token_url=token_url,
                 refresh_token=True,
                 last_modified=last_modified,
                 etag=etag,

@@ -5,9 +5,9 @@ CREATE TABLE IF NOT EXISTS bronze.feed_page_metadata (
         feed_url TEXT,
         description TEXT,
         next_url TEXT,
-        id TEXT,
+        id TEXT PRIMARY KEY,
         next_id TEXT,
         date TIMESTAMPTZ,
         etag TEXT,
-        last_modified TIMESTAMPTZ,
+        last_modified TIMESTAMPTZ
 );

@@ -1,23 +1,35 @@
-[project]
+[tool.poetry]
 name = "job-skill-demand"
 version = "0.1.0"
-packages = [{include = "job_skill_demand", from = "src"}]
 description = ""
-authors = [
-    {name = "seb.rothe@gmail.com"}
-]
 readme = "README.md"
-requires-python = ">=3.12"
-dependencies = [
-    "requests (>=2.32.5,<3.0.0)",
-    "dotenv (>=0.9.9,<0.10.0)",
-    "ipykernel (>=7.1.0,<8.0.0)",
-    "ndjson (>=0.3.1,<0.4.0)",
-    "duckdb (>=1.4.3,<2.0.0)",
-    "pandas (>=2.3.3,<3.0.0)",
-    "docker (>=7.1.0,<8.0.0)",
+authors = ["Jan Sebastian Rothe <seb.rothe@gmail.com>"]
+packages = [{ include = "job_skill_demand", from = "src" }]
+include = [
+    { path = "src/job_skill_demand/sql/*.sql", format = "wheel" },
+    { path = "src/job_skill_demand/schema/**/*.sql", format = "wheel" }
 ]
 
+[tool.poetry.dependencies]
+python = ">=3.12,<3.14"
+requests = ">=2.32.5,<3.0.0"
+pandas = ">=2.3.3,<3.0.0"
+sqlalchemy = "^2.0.47"
+
+[tool.poetry.group.dev.dependencies]
+ipykernel = ">=7.1.0,<8.0.0"
+docker = ">=7.1.0,<8.0.0"
+pytest = "^7.4.0"
+pytest-cov = "^4.1.0"
+pytest-mock = "^3.12.0"
+black = "^24.4.2"
+flake8 = "^7.0.0"
+mypy = "^1.8.0"
+pandas-stubs = "^2.2.0"
+types-requests = "^2.31.0"
+sqlalchemy-stubs = "^0.4.0"
+nox = "^2026.2.9"
+nox-poetry = "^1.2.0"
 
 [build-system]
 requires = ["poetry-core>=2.0.0,<3.0.0"]
