@@ -18,6 +18,7 @@ MANIFEST
 
 # Jupyter / Notebooks
 .ipynb_checkpoints
+*.ipynb
 
 # Logs / runtime artifacts
 *.log
