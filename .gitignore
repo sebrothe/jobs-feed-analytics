@@ -40,3 +40,8 @@ outputs/
 *.h5
 *.duckdb
 *.ddb
+
+# Coverage
+.coverage
+coverage.xml
+htmlcov/
