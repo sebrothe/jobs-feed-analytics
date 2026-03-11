@@ -33,7 +33,7 @@ def filter_bronze_table(df: pd.DataFrame) -> pd.DataFrame:
         >>> len(result)
         1  # Only entry 'a' with latest timestamp, entry 'b' filtered out
     """
-    active_filter = (df["status"] == "ACTIVE")
+    active_filter = df["status"] == "ACTIVE"
     active_df = df[active_filter]
     n_inactives = len(df) - len(active_df)
 
@@ -43,10 +43,12 @@ def filter_bronze_table(df: pd.DataFrame) -> pd.DataFrame:
     )
     n_duplicates = len(active_df) - len(latest_df)
 
-    logger.info(f"""
-        Filtered out {n_inactives} inactive entries and then {n_duplicates} 
+    logger.info(
+        f"""
+        Filtered out {n_inactives} inactive entries and then {n_duplicates}
         duplicate entries from bronze feed entries for the silver state.
-    """)
+    """
+    )
 
     return latest_df
 

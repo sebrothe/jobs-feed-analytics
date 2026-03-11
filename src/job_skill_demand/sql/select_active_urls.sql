@@ -1,5 +1,5 @@
 WITH ranked_items AS (
-    SELECT 
+    SELECT
         url,
         id,
         date_modified,

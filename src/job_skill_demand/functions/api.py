@@ -1,8 +1,10 @@
-import requests
-from datetime import datetime
 import os
 import re
 import logging
+from datetime import datetime
+
+import requests
+
 from job_skill_demand.utils.timestamp import _to_rfc1123
 
 logger = logging.getLogger(__name__)

@@ -1,10 +1,11 @@
-import pandas as pd
+import logging
 from datetime import datetime
 from urllib.parse import urljoin
-from sqlalchemy.engine import Connection
+
+import pandas as pd
 from sqlalchemy import text
+from sqlalchemy.engine import Connection
 from sqlalchemy.exc import SQLAlchemyError
-import logging
 
 from job_skill_demand.utils.sql_resources import _read_sql
 from job_skill_demand.functions.database import _execute_sql_merge, _validate_df
@@ -71,11 +72,13 @@ def latest_metadata_from_db(
     )
     if len(sorted_meta) > 1:
         latest_date_id = tuple(sorted_meta.iloc[0][["date", "id"]].tolist())
-        logger.info(f"""
+        logger.info(
+            f"""
             Multiple metadata rows present, using latest date and id:
             date = {latest_date_id[0]}
             id = {latest_date_id[1]}
-        """)
+        """
+        )
     return sorted_meta.head(1)
 
 
@@ -185,10 +188,12 @@ def _crawl_feed_pages(
             )
 
             if n_pages == 0 and response.status_code == 304:
-                logger.info("""
-                    Feed unchanged since last run (304 Not Modified). 
+                logger.info(
+                    """
+                    Feed unchanged since last run (304 Not Modified).
                     Nothing to ingest.
-                """)
+                """
+                )
                 return None
             n_pages += 1
 
@@ -243,14 +248,14 @@ def ingest_feed_pages(
         timeout: Request timeout in seconds. Defaults to 60.
     """
     default_start_url = urljoin(API_BASE_URL, FEED_PAGE_URL)
-    feed_page_url = None
+    last_fetched_feed_url = None
     last_modified = None
     etag = None
 
     try:
         head_metadata = latest_metadata_from_db(con=con)
-        feed_page_url = head_metadata.iloc[0].get("feed_page_url")
-        if feed_page_url:
+        last_fetched_feed_url = head_metadata.iloc[0].get("feed_url")
+        if last_fetched_feed_url:
             last_modified = head_metadata.iloc[0].get("last_modified")
             etag = head_metadata.iloc[0].get("etag")
     except RuntimeError as e:
@@ -262,7 +267,9 @@ def ingest_feed_pages(
         raise
 
     start_url = (
-        urljoin(API_BASE_URL, feed_page_url) if feed_page_url else default_start_url
+        urljoin(API_BASE_URL, last_fetched_feed_url)
+        if last_fetched_feed_url
+        else default_start_url
     )
     return _crawl_feed_pages(
         start_url=start_url,
@@ -455,8 +462,10 @@ def ingest_feed_entries(
         if len(entries_all) > 0:
             _flush_entries(con, entries_all)
 
-    logger.info(f"""In total: 
+    logger.info(
+        f"""In total:
         {n_entries_ingested} new feed entries ingested,
         {n_entries_skipped} feed entries skipped
-        {n_entries_errors} errors on request 
-    """)
+        {n_entries_errors} errors on request
+    """
+    )

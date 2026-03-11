@@ -9,7 +9,7 @@ WITH active_entries AS (
     WHERE status = 'ACTIVE'
 ),
 latest_data AS (
-    SELECT 
+    SELECT
         uuid,
         _fetched_at,
         COALESCE(TRY_CAST(positioncount AS INT), 0) AS positioncount,
@@ -19,32 +19,30 @@ latest_data AS (
 ),
 joined_table AS (
     SELECT
-        left.uuid, 
-        right.county, 
-        left.positioncount, 
-        left.published 
+        left.uuid,
+        right.county,
+        left.positioncount,
+        left.published
         FROM latest_data AS left
         LEFT JOIN silver.work_locations right
-        ON left.uuid = right.uuid 
+        ON left.uuid = right.uuid
         AND left.sist_endret = right.sist_endret
         WHERE right.county IS NOT NULL
 ),
 aggregations AS (
-    SELECT 
-        published, 
-        county, 
-        COUNT(DISTINCT uuid) AS total_job_postings, 
+    SELECT
+        published,
+        county,
+        COUNT(DISTINCT uuid) AS total_job_postings,
         SUM(positioncount) AS total_vacancies
     FROM joined_table
     GROUP BY published, county
 )
 
 CREATE OR REPLACE TABLE gold.counts_by_region
-SELECT 
-     published, 
-     county, 
-     total_job_postings, 
+SELECT
+     published,
+     county,
+     total_job_postings,
      total_vacancies
 FROM aggregations;
-
-
