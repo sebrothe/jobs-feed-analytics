@@ -77,18 +77,22 @@ def _validate_df(
 
     missing_in_df = set(table_columns) - set(df.columns)
     if missing_in_df:
-        raise ValueError(f"""
-            DataFrame missing required columns for 
+        raise ValueError(
+            f"""
+            DataFrame missing required columns for
             {schema_name}.{table_name}: {missing_in_df}
-        """)
+        """
+        )
 
     extra_columns = set(df.columns) - set(table_columns)
     if extra_columns:
-        logger.warning(f"""
-            DataFrame has extra columns not in 
-            {schema_name}.{table_name}: {extra_columns}. 
+        logger.warning(
+            f"""
+            DataFrame has extra columns not in
+            {schema_name}.{table_name}: {extra_columns}.
             These will be dropped.
-        """)
+        """
+        )
 
     return table_columns
 
@@ -113,15 +117,19 @@ def _delete_table(
     )["nobs"].iloc[0]
     if int(table_count) > 0:
         con.execute(text(f"DELETE FROM {schema_name}.{table_name}"))
-        logger.info(f"""
-            {table_count} rows deleted from 
+        logger.info(
+            f"""
+            {table_count} rows deleted from
             table {schema_name}.{table_name}.
-        """)
+        """
+        )
     else:
-        logger.info(f"""
-            Table {schema_name}.{table_name} is already empty. 
+        logger.info(
+            f"""
+            Table {schema_name}.{table_name} is already empty.
             No need to delete.
-        """)
+        """
+        )
 
 
 def _register_temp_table(
@@ -154,9 +162,13 @@ def _register_temp_table(
                 )
 
     # Drop temp table if it exists
-    con.execute(text(f"""
+    con.execute(
+        text(
+            f"""
         DROP TABLE IF EXISTS {temp_schema_name}.{temp_table_name}
-    """))
+    """
+        )
+    )
     df.to_sql(
         con=con,
         schema=temp_schema_name,
@@ -214,11 +226,15 @@ def _insert_df(
         temp_schema_name=temp_schema_name,
         temp_table_name=temp_table_name,
     )
-    con.execute(text(f"""
+    con.execute(
+        text(
+            f"""
         INSERT INTO {schema_name}.{table_name} ({cols_sql})
         SELECT {select_sql}
         FROM {temp_schema_name}.{temp_table_name} f
-    """))
+    """
+        )
+    )
     logger.info(f"Inserted DataFrame into {schema_name}.{table_name}.")
 
 

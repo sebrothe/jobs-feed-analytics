@@ -31,9 +31,11 @@ def bootstrap_database(con: Connection) -> None:
                 try:
                     con.execute(text(sql))
                 except SQLAlchemyError as e:
-                    raise RuntimeError(f"""
-                        Failed executing DDL file 
+                    raise RuntimeError(
+                        f"""
+                        Failed executing DDL file
                         '{ddl.name}' in layer '{layer}'
-                    """) from e
+                    """
+                    ) from e
 
     logger.info("Bootstrapped database.")

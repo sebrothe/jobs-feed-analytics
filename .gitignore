@@ -41,3 +41,7 @@ outputs/
 *.duckdb
 *.ddb
 
+# Coverage
+.coverage
+coverage.xml
+htmlcov/

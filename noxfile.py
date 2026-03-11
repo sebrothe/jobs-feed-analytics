@@ -26,8 +26,8 @@ def black(session):
 @nox.session(python=["3.12"])
 def lint(session):
     """Run linting checks."""
-    session.install("flake8")
-    session.run("flake8", "src/", "tests/", "noxfile.py")
+    session.install("ruff")
+    session.run("ruff", "check", "src/", "tests/", "noxfile.py")
 
 
 @nox.session(python=["3.12"])

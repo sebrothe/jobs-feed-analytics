@@ -5,7 +5,7 @@ This directory contains comprehensive unit tests for the `jobs-feed-analytics` p
 ## Test Structure
 
 - `test_timestamp.py` - Tests for timestamp utility functions
-- `test_transform.py` - Tests for data transformation functions  
+- `test_transform.py` - Tests for data transformation functions
 - `test_api.py` - Tests for API client functions
 - `test_database.py` - Tests for database functions
 - `test_feed_ingestion.py` - Tests for feed ingestion pipeline functions
