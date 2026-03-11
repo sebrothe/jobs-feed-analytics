@@ -7,6 +7,58 @@ from job_skill_demand.functions.transform import _create_dim_table_from_semistru
 
 logger = logging.getLogger(__name__)
 
+# Map bronze feed_entries_and_ad_content column names to silver.feed_entries schema.
+# Nested columns (work_locations, occupation_categories, category_list) are in
+# dimension tables; only flat ad_content and entry fields go to feed_entries.
+BRONZE_TO_SILVER_FEED_ENTRIES = {
+    "uuid": "uuid",
+    "sist_endret": "sist_endret",
+    "status": "status",
+    "date": "_fetched_at",
+    "ad_content_published": "published",
+    "ad_content_expires": "expires",
+    "ad_content_updated": "updated",
+    "ad_content_title": "title",
+    "ad_content_description": "description",
+    "ad_content_sourceurl": "sourceurl",
+    "ad_content_source": "source",
+    "ad_content_application_url": "application_url",
+    "ad_content_application_due": "application_due",
+    "ad_content_jobtitle": "jobtitle",
+    "ad_content_link": "link",
+    "ad_content_employer_homepage": "employer_homepage",
+    "ad_content_employer_orgnr": "employer_orgnr",
+    "ad_content_employer_description": "employer_description",
+    "ad_content_employer_name": "employer_name",
+    "ad_content_engagementtype": "engagementtype",
+    "ad_content_extent": "extent",
+    "ad_content_starttime": "starttime",
+    "ad_content_positioncount": "positioncount",
+    "ad_content_sector": "sector",
+}
+
+# Silver.feed_entries column order (must match schema for insert).
+SILVER_FEED_ENTRIES_COLUMNS = list(BRONZE_TO_SILVER_FEED_ENTRIES.values())
+
+
+def _map_to_silver_feed_entries(df: pd.DataFrame) -> pd.DataFrame:
+    """Map bronze feed-entry columns to silver.feed_entries schema names.
+
+    Renames and selects columns so the result matches silver.feed_entries.
+    Columns not in the mapping are dropped (e.g. nested semistructured columns).
+    Missing silver columns are added as NaN so the table insert has all columns.
+    """
+    rename = {b: s for b, s in BRONZE_TO_SILVER_FEED_ENTRIES.items() if b in df.columns}
+    missing_bronze = set(BRONZE_TO_SILVER_FEED_ENTRIES) - set(df.columns)
+    if missing_bronze:
+        logger.warning(
+            "Bronze dataframe missing columns for silver.feed_entries mapping: %s",
+            missing_bronze,
+        )
+    out = df.rename(columns=rename)
+    out = out.reindex(columns=SILVER_FEED_ENTRIES_COLUMNS)
+    return out
+
 
 def filter_bronze_table(df: pd.DataFrame) -> pd.DataFrame:
     """Filter bronze feed entries to active status with latest timestamp
@@ -34,11 +86,11 @@ def filter_bronze_table(df: pd.DataFrame) -> pd.DataFrame:
         1  # Only entry 'a' with latest timestamp, entry 'b' filtered out
     """
     active_filter = df["status"] == "ACTIVE"
-    active_df = df[active_filter]
+    active_df = df.loc[active_filter].copy()
     n_inactives = len(df) - len(active_df)
 
     active_df["sist_endret"] = pd.to_datetime(active_df["sist_endret"])
-    latest_df = df.sort_values("sist_endret", ascending=False).drop_duplicates(
+    latest_df = active_df.sort_values("sist_endret", ascending=False).drop_duplicates(
         subset=["uuid"], keep="first", ignore_index=True
     )
     n_duplicates = len(active_df) - len(latest_df)
@@ -113,9 +165,10 @@ def extract_dimension_tables(con: Connection, df: pd.DataFrame):
             full_refresh=True,
         )
 
+    feed_entries_df = _map_to_silver_feed_entries(df)
     _insert_df(
         con=con,
-        df=df,
+        df=feed_entries_df,
         schema_name=schema_name,
         table_name="feed_entries",
         full_refresh=True,

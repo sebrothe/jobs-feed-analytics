@@ -9,6 +9,8 @@ from job_skill_demand.pipeline.transformation import (
     filter_bronze_table,
     extract_dimension_tables,
     bronze_to_silver,
+    _map_to_silver_feed_entries,
+    SILVER_FEED_ENTRIES_COLUMNS,
 )
 
 
@@ -26,12 +28,48 @@ class TestFilterBronzeTable:
 
         result = filter_bronze_table(df)
 
-        # Latest row per uuid should be kept; inactive rows may remain
-        assert set(result["uuid"]) == {"a", "b"}
-        # 'a' row should be the most recent timestamp
-        a_rows = result[result["uuid"] == "a"]
-        assert len(a_rows) == 1
-        assert a_rows.iloc[0]["sist_endret"] == pd.to_datetime("2026-03-02")
+        # Only ACTIVE entries; one row per uuid = latest when ACTIVE
+        assert set(result["uuid"]) == {"a"}
+        assert result.iloc[0]["sist_endret"] == pd.to_datetime("2026-03-02")
+
+
+class TestMapToSilverFeedEntries:
+    def test_renames_bronze_columns_to_silver_names(self):
+        df = pd.DataFrame(
+            {
+                "uuid": ["e1"],
+                "sist_endret": pd.to_datetime(["2026-03-01"]),
+                "status": ["ACTIVE"],
+                "date": pd.to_datetime(["2026-03-01 12:00:00"]),
+                "ad_content_title": ["Software Engineer"],
+                "ad_content_link": ["https://example.com/job/1"],
+                "ad_content_work_locations": ['[{"city": "Oslo"}]'],
+            }
+        )
+        result = _map_to_silver_feed_entries(df)
+        assert list(result.columns) == SILVER_FEED_ENTRIES_COLUMNS
+        assert result["uuid"].iloc[0] == "e1"
+        assert result["title"].iloc[0] == "Software Engineer"
+        assert result["link"].iloc[0] == "https://example.com/job/1"
+        assert result["_fetched_at"].iloc[0] == pd.Timestamp("2026-03-01 12:00:00")
+        # Nested column not in silver.feed_entries
+        assert "ad_content_work_locations" not in result.columns
+        # Unmapped silver columns are NaN
+        assert pd.isna(result["description"].iloc[0])
+
+    def test_output_has_all_silver_columns(self):
+        df = pd.DataFrame(
+            {
+                "uuid": ["e1"],
+                "sist_endret": [pd.Timestamp("2026-03-01")],
+                "status": ["ACTIVE"],
+            }
+        )
+        result = _map_to_silver_feed_entries(df)
+        assert list(result.columns) == SILVER_FEED_ENTRIES_COLUMNS
+        assert len(result) == 1
+        assert result["uuid"].iloc[0] == "e1"
+        assert pd.isna(result["published"].iloc[0])
 
 
 class TestExtractDimensionTables:
@@ -52,9 +90,7 @@ class TestExtractDimensionTables:
         "job_skill_demand.pipeline.transformation._create_dim_table_from_semistructured"
     )
     @patch("job_skill_demand.pipeline.transformation._insert_df")
-    def test_extract_dimension_tables_happy_path(
-        self, mock_insert_df, mock_create_dim
-    ):
+    def test_extract_dimension_tables_happy_path(self, mock_insert_df, mock_create_dim):
         con = MagicMock()
         nested_str = '[{"key": "v1"}]'
         df = pd.DataFrame(
@@ -108,4 +144,3 @@ class TestBronzeToSilver:
         mock_read_sql.assert_called_once()
         mock_filter.assert_called_once()
         mock_extract.assert_called_once()
-
