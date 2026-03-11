@@ -3,11 +3,12 @@
 import logging
 from email.utils import formatdate
 import pandas as pd
+from datetime import datetime
 
 logger = logging.getLogger(__name__)
 
 
-def to_rfc1123(value) -> str | None:
+def _to_rfc1123(value: datetime) -> str | None:
     """Convert a timestamp to an RFC 1123 / HTTP-date formatted string.
 
     Normalizes various timestamp representations to UTC and formats them as
@@ -29,10 +30,10 @@ def to_rfc1123(value) -> str | None:
             is None, NaT, or cannot be parsed.
 
     Examples:
-        to_rfc1123(pd.Timestamp("2026-03-06 10:45:10", tz="UTC"))
+        _to_rfc1123(pd.to_datetime("2026-03-06 10:45:10", utc=True))
         -> 'Fri, 06 Mar 2026 10:45:10 GMT'
 
-        to_rfc1123("2026-03-06T11:45:10+01:00")
+        _to_rfc1123("2026-03-06T11:45:10+01:00")
         -> 'Fri, 06 Mar 2026 10:45:10 GMT'
     """
     if value is None or pd.isna(value):

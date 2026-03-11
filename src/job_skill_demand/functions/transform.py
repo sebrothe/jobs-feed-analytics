@@ -1,6 +1,7 @@
 import pandas as pd
+import json
 import re
-from typing import Dict, List, Sequence
+from typing import Sequence
 
 _CAMEL_1 = re.compile(r"([A-Z]+)([A-Z][a-z])")
 _CAMEL_2 = re.compile(r"([a-z])([A-Z])")
@@ -73,37 +74,24 @@ def _standard_colnames(df_cols) -> list[str]:
     return result
 
 
-def _unnest_semistructured(str_val: str) -> List[Dict[str, str]]:
+def _unnest_semistructured(str_val: str) -> list:
     """Parse a semistructured string representation of dictionaries in a list.
 
     Extracts dictionaries from a string representation (typically from API
-    responses) and returns a list of dictionaries with string key-value pairs.
+    responses) and returns a list of dictionaries.
 
     Args:
         str_val: String containing dictionaries in list format.
 
     Returns:
-        List[Dict[str, str]]: List of dictionaries extracted from string.
-
-    Raises:
-        ValueError: If input string is empty or None.
+        rows: List of dictionaries extracted from string.
     """
-    if not str_val:
-        raise ValueError("Input string is empty or None")
-    rows: List[Dict[str, str]] = []
-    pat_list = re.findall(DICTS_IN_LIST_RE, str_val)
-    if not pat_list:
-        return rows
-    for pat_dict in pat_list:
-        row: Dict[str, str] = {}
-        str_dict = re.findall(PAIRS_IN_DICT_RE, pat_dict)
-        if not str_dict:
-            continue
-        for key, raw_val in str_dict:
-            row[key] = raw_val.strip().strip("'")
+    rows = []
+    pat_list = re.findall(r"\{[^{}]*\}", str_val)
 
-        if row:
-            rows.append(row)
+    for pat_dict in pat_list:
+        parsed = json.loads(pat_dict)
+        rows.append(parsed)
 
     return rows
 
@@ -127,23 +115,33 @@ def _create_dim_table_from_semistructured(
     Raises:
         ValueError: If any key column is missing from the DataFrame.
     """
+    if nest not in df.columns:
+        raise ValueError(f"Column '{nest}' not found in DataFrame.")
+
+    missing_keys = [k for k in keys if k not in df.columns]
+    if missing_keys:
+        raise ValueError(f"Missing key columns in DataFrame: {missing_keys}")
+
     dim_dfs = []
+
     for _, row in df.iterrows():
         nested_str = row[nest]
+
         if not nested_str:
             continue
+
         unnested = _unnest_semistructured(nested_str)
-        if not unnested:
-            continue
+
         dim_df = pd.DataFrame(unnested)
+
         for key in keys:
-            if key not in df.columns:
-                raise ValueError(f"Key {key} not in DataFrame.")
-            key_val = row[key]
-            dim_df[key] = key_val
+            dim_df[key] = row[key]
+
         dim_dfs.append(dim_df)
+
     dim_all_dfs = pd.concat(dim_dfs, ignore_index=True)
-    dim_all_dfs["row_number"] = dim_all_dfs.index + 1
-    missing_dfs = dim_all_dfs.replace("NULL", None).replace("", None)
-    missing_dfs.columns = _standard_colnames(missing_dfs.columns)
-    return missing_dfs
+
+    dim_all_dfs = dim_all_dfs.replace("NULL", None).replace("", None)
+    dim_all_dfs.columns = _standard_colnames(dim_all_dfs.columns)
+
+    return dim_all_dfs

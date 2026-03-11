@@ -103,7 +103,9 @@ class TestListActiveEntryUrls:
             {
                 "url": ["/entry/1", "/entry/2", "/entry/3"],
                 "entry_uuid": ["uuid1", "uuid2", "uuid3"],
-                "entry_sist_endret": ["2026-03-06", "2026-03-05", "2026-03-04"],
+                "entry_sist_endret": pd.to_datetime(
+                    ["2026-03-06", "2026-03-05", "2026-03-04"]
+                ),
             }
         )
         mock_read.return_value = mock_df
@@ -132,7 +134,10 @@ class TestGetAlreadyIngestedEntries:
     def test_get_already_ingested_success(self, mock_read):
         """Test retrieval of already ingested entries."""
         mock_df = pd.DataFrame(
-            {"uuid": ["uuid1", "uuid2"], "sist_endret": ["2026-03-06", "2026-03-05"]}
+            {
+                "uuid": ["uuid1", "uuid2"],
+                "sist_endret": pd.to_datetime(["2026-03-06", "2026-03-05"]),
+            }
         )
         mock_read.return_value = mock_df
 
@@ -140,7 +145,7 @@ class TestGetAlreadyIngestedEntries:
         result = _get_already_ingested_entries(mock_con)
 
         assert len(result) == 2
-        assert ("uuid1", "2026-03-06") in result
+        assert ("uuid1", pd.to_datetime("2026-03-06")) in result
 
     @patch("job_skill_demand.pipeline.feed_ingestion.pd.read_sql_query")
     def test_get_already_ingested_empty(self, mock_read):
@@ -172,13 +177,13 @@ class TestFilterEntriesToFetch:
         active_entries = [
             {
                 "url": "/entry/1",
-                "entry_uuid": "uuid1",
-                "entry_sist_endret": "2026-03-06",
+                "uuid": "uuid1",
+                "sist_endret": pd.to_datetime("2026-03-06"),
             },
             {
                 "url": "/entry/2",
-                "entry_uuid": "uuid2",
-                "entry_sist_endret": "2026-03-06",
+                "uuid": "uuid2",
+                "sist_endret": pd.to_datetime("2026-03-06"),
             },
         ]
 
@@ -191,19 +196,19 @@ class TestFilterEntriesToFetch:
     def test_filter_entries_skip_duplicates(self, mock_get_ingested):
         """Test filtering skips already ingested entries."""
         mock_get_ingested.return_value = {
-            ("uuid1", "2026-03-06"),
+            ("uuid1", pd.to_datetime("2026-03-06")),
         }
 
         active_entries = [
             {
                 "url": "/entry/1",
-                "entry_uuid": "uuid1",
-                "entry_sist_endret": "2026-03-06",
+                "uuid": "uuid1",
+                "sist_endret": pd.to_datetime("2026-03-06"),
             },
             {
                 "url": "/entry/2",
-                "entry_uuid": "uuid2",
-                "entry_sist_endret": "2026-03-06",
+                "uuid": "uuid2",
+                "sist_endret": pd.to_datetime("2026-03-06"),
             },
         ]
 
@@ -217,14 +222,14 @@ class TestFilterEntriesToFetch:
     def test_filter_entries_updated_entries_included(self, mock_get_ingested):
         """Test that updated entries (same uuid, different sist_endret) are included."""
         mock_get_ingested.return_value = {
-            ("uuid1", "2026-03-05"),  # Old version
+            ("uuid1", pd.to_datetime("2026-03-05")),  # Old version
         }
 
         active_entries = [
             {
                 "url": "/entry/1",
-                "entry_uuid": "uuid1",
-                "entry_sist_endret": "2026-03-06",
+                "uuid": "uuid1",
+                "sist_endret": pd.to_datetime("2026-03-06"),
             },  # New version
         ]
 

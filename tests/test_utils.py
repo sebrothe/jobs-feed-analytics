@@ -73,7 +73,7 @@ class TestImportsAndModules:
         """Test that timestamp module imports successfully."""
         from job_skill_demand.utils import timestamp
 
-        assert hasattr(timestamp, "to_rfc1123")
+        assert hasattr(timestamp, "_to_rfc1123")
 
     def test_feed_ingestion_module_imports(self):
         """Test that feed ingestion module imports successfully."""

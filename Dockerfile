@@ -6,10 +6,8 @@ FROM apache/airflow:${AIRFLOW_VERSION}-python${PYTHON_VERSION}
 ARG AIRFLOW_VERSION
 ARG PYTHON_VERSION
 
-# Copy entire project --> Carefully maintain dockerignore.
-COPY . /opt/airflow/jobs-feed-analytics
-
 COPY requirements.txt /opt/airflow/requirements.txt
+COPY . /opt/airflow/jobs-feed-analytics
 
 RUN pip install --no-cache-dir \
   -r /opt/airflow/requirements.txt \

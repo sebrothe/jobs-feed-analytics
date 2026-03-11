@@ -1,4 +1,5 @@
 import pandas as pd
+from datetime import datetime
 from urllib.parse import urljoin
 from sqlalchemy.engine import Connection
 from sqlalchemy import text
@@ -128,7 +129,7 @@ def _flush_data(
 def _crawl_feed_pages(
     start_url: str,
     con: Connection,
-    last_modified: str | None = None,
+    last_modified: datetime | None = None,
     etag: str | None = None,
     batch_pages: int = 500,
     timeout: int = 60,
@@ -143,7 +144,7 @@ def _crawl_feed_pages(
     Args:
         start_url: Initial feed API URL to fetch from.
         con: SQLAlchemy database connection.
-        last_modified: Last-modified timestamp for
+        last_modified: Last-modified datetime for
             conditional requests. Defaults to None.
         etag: Entity tag for conditional requests. Defaults
             to None.
@@ -297,7 +298,7 @@ def _get_already_ingested_entries(con: Connection) -> set[tuple]:
             con=con,
         )
         already_ingested = set(
-            zip(df["uuid"].astype(str), df["sist_endret"].astype(str))
+            zip(df["uuid"].astype(str), pd.to_datetime(df["sist_endret"]))
         )
         logger.info(f"Already ingested {len(already_ingested)} unique entries")
         return already_ingested
@@ -320,8 +321,8 @@ def list_active_entry_urls(
     Returns:
         list[dict]: List of dictionaries with keys:
             - url: Relative URL path to the feed entry
-            - entry_uuid: UUID of the entry
-            - entry_sist_endret: Last-modified timestamp
+            - uuid: UUID of the entry
+            - sist_endret: Last-modified timestamp
 
     Raises:
         RuntimeError: If no active entry URLs are found.
@@ -364,8 +365,8 @@ def filter_entries_to_fetch(
 
     for entry in active_entry_metadata:
         entry_key = (
-            str(entry["entry_uuid"]),
-            str(entry["entry_sist_endret"]) if entry["entry_sist_endret"] else None,
+            str(entry["uuid"]),
+            pd.to_datetime(entry["sist_endret"]),
         )
         if entry_key not in already_ingested:
             entries_to_fetch.append(entry)
@@ -398,12 +399,12 @@ def ingest_feed_entries(
         timeout: Request timeout in seconds for each API call.
             Defaults to 60.
     """
-    # Get all active entries and filter to only those needing fetch
     active_entry_metadata = list_active_entry_urls(con)
     entries_to_fetch = filter_entries_to_fetch(con, active_entry_metadata)
 
     n_entries_skipped = 0
     n_entries_ingested = 0
+    n_entries_errors = 0
 
     entries_all = []
     total_entries = len(entries_to_fetch)
@@ -420,17 +421,21 @@ def ingest_feed_entries(
     logger.info(f"Feed pages contain {total_entries} active feed entries.")
 
     for entry_meta in entries_to_fetch:
-        entry_url = entry_meta["url"]
-        response_url = urljoin(API_BASE_URL, entry_url)
-        response = _fetch_feed_url(
-            url=response_url,
-            timeout=timeout,
-        )
+        entry_url = urljoin(API_BASE_URL, entry_meta["url"])
+        try:
+            response = _fetch_feed_url(
+                url=entry_url,
+                timeout=timeout,
+            )
+        except Exception as e:
+            logger.warning(e)
+            n_entries_errors += 1
+            continue
+
         response_json = response.json()
         response_json["date"] = response.headers.get("date")
 
-        status = response_json.get("status")
-        if status != "ACTIVE":
+        if response_json.get("status") != "ACTIVE":
             n_entries_skipped += 1
             continue
 
@@ -450,7 +455,8 @@ def ingest_feed_entries(
         if len(entries_all) > 0:
             _flush_entries(con, entries_all)
 
-    logger.info(f"""
-        In total: {n_entries_ingested} new feed entries 
-        ingested and {n_entries_skipped} skipped in total.
+    logger.info(f"""In total: 
+        {n_entries_ingested} new feed entries ingested,
+        {n_entries_skipped} feed entries skipped
+        {n_entries_errors} errors on request 
     """)

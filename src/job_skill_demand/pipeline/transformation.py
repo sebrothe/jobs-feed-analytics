@@ -27,15 +27,17 @@ def filter_bronze_table(df: pd.DataFrame) -> pd.DataFrame:
         >>> df = pd.DataFrame({
         ...     'uuid': ['a', 'a', 'b'],
         ...     'status': ['ACTIVE', 'ACTIVE', 'INACTIVE'],
-        ...     'sist_endret': ['2026-03-01', '2026-03-02', '2026-03-01']
+        ...     'sist_endret': pd.to_datetime(['2026-03-01', '2026-03-02', '2026-03-01'])
         ... })
         >>> result = filter_bronze_table(df)
         >>> len(result)
         1  # Only entry 'a' with latest timestamp, entry 'b' filtered out
     """
-    active_df = df.filter(df["status"] == "ACTIVE")
+    active_filter = (df["status"] == "ACTIVE")
+    active_df = df[active_filter]
     n_inactives = len(df) - len(active_df)
 
+    active_df["sist_endret"] = pd.to_datetime(active_df["sist_endret"])
     latest_df = df.sort_values("sist_endret", ascending=False).drop_duplicates(
         subset=["uuid"], keep="first", ignore_index=True
     )
@@ -78,11 +80,23 @@ def extract_dimension_tables(con: Connection, df: pd.DataFrame):
     schema_name = "silver"
     silver_keys = ["uuid", "sist_endret"]
 
-    for nest, table_name in [
-        ("work_locations", "work_locations"),
-        ("occupation_categories", "occupations"),
-        ("category_list", "categories"),
-    ]:
+    nested_columns = [
+        "ad_content_work_locations",
+        "ad_content_occupation_categories",
+        "ad_content_category_list",
+    ]
+
+    table_names = [
+        "work_locations",
+        "occupations",
+        "categories",
+    ]
+
+    missing = [c for c in nested_columns if c not in df.columns]
+    if missing:
+        raise ValueError(f"Missing nested columns in bronze data: {missing}")
+
+    for nest, table_name in set(zip(nested_columns, table_names)):
         dim_df = _create_dim_table_from_semistructured(
             df=df,
             nest=nest,
@@ -130,5 +144,9 @@ def bronze_to_silver(con: Connection):
     schema_name = "bronze"
     table_name = "feed_entries_and_ad_content"
     df = pd.read_sql_table(table_name, con=con, schema=schema_name)
+    if df.empty:
+        raise RuntimeError("No ingested entries found.")
+    else:
+        logger.info(f"Bronze table contains {len(df)} entries.")
     df_filtered = filter_bronze_table(df=df)
     extract_dimension_tables(con=con, df=df_filtered)

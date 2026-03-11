@@ -1,8 +1,9 @@
 import requests
+from datetime import datetime
 import os
 import re
 import logging
-from job_skill_demand.utils.timestamp import to_rfc1123
+from job_skill_demand.utils.timestamp import _to_rfc1123
 
 logger = logging.getLogger(__name__)
 
@@ -63,7 +64,7 @@ def _load_api_token(
 
 def _construct_auth_headers(
     refresh_token: bool = False,
-    last_modified: str | None = None,
+    last_modified: datetime | None = None,
     etag: str | None = None,
 ) -> dict:
     """Construct HTTP headers for API requests.
@@ -91,7 +92,7 @@ def _construct_auth_headers(
 
     # Convert last_modified to RFC 1123 format if provided
     if last_modified:
-        rfc1123_last_modified = to_rfc1123(last_modified)
+        rfc1123_last_modified = _to_rfc1123(last_modified)
         if rfc1123_last_modified:
             headers["If-Modified-Since"] = rfc1123_last_modified
             logger.debug(f"Set If-Modified-Since: {rfc1123_last_modified}")
@@ -105,7 +106,7 @@ def _construct_auth_headers(
 
 def _fetch_feed_url(
     url: str,
-    last_modified: str | None = None,
+    last_modified: datetime | None = None,
     etag: str | None = None,
     timeout: int = 60,
 ) -> requests.Response:

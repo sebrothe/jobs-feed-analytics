@@ -3,15 +3,15 @@
 WITH ranked_items AS (
     SELECT 
         url,
-        _feed_entry_uuid as entry_uuid,
-        _feed_entry_sist_endret as entry_sist_endret,
+        _feed_entry_uuid as uuid,
+        _feed_entry_sist_endret as sist_endret,
+        _feed_entry_status as status, 
         ROW_NUMBER() OVER (
             PARTITION BY _feed_entry_uuid
-            ORDER BY date_modified DESC
+            ORDER BY _feed_entry_sist_endret DESC
         ) as rn
     FROM bronze.feed_pages_and_items
-    WHERE _feed_entry_status = 'ACTIVE'
 )
-SELECT DISTINCT url, entry_uuid, entry_sist_endret
+SELECT DISTINCT url, uuid, sist_endret
 FROM ranked_items
-WHERE rn = 1;
+WHERE rn = 1 and status = 'ACTIVE';

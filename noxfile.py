@@ -4,13 +4,6 @@ import nox
 
 
 @nox.session(python=["3.12"])
-def tests(session):
-    """Run the test suite."""
-    session.install("-e", ".[dev]")
-    session.run("pytest", "-v")
-
-
-@nox.session(python=["3.12"])
 def coverage(session):
     """Run tests with coverage."""
     session.install("-e", ".[dev]")
