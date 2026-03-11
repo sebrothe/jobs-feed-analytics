@@ -2,7 +2,7 @@
 
 import pytest
 import pandas as pd
-from unittest.mock import patch, MagicMock, call
+from unittest.mock import patch, MagicMock
 from job_skill_demand.pipeline.feed_ingestion import (
     latest_metadata_from_db,
     _read_all_metadata,

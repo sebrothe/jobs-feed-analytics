@@ -1,17 +1,12 @@
-[project]
+[tool.poetry]
 name = "job-skill-demand"
 description = ""
-authors = [
-    { name = "Jan Sebastian Rothe", email = "seb.rothe@gmail.com"},
-]
+authors = ["Jan Sebastian Rothe <seb.rothe@gmail.com>"]
 packages = [{ include = "job_skill_demand", from = "src" }]
 include = [
     { path = "src/job_skill_demand/sql/*.sql", format = "wheel" },
     { path = "src/job_skill_demand/schema/**/*.sql", format = "wheel" }
 ]
-dynamic = [ "requires-python", "dependencies", "version", "readme" ]
-
-[tool.poetry]
 version = "0.1.0"
 readme = ["README.md", "tests/README.md"]
 
@@ -28,13 +23,14 @@ pytest = "^7.4.0"
 pytest-cov = "^4.1.0"
 pytest-mock = "^3.12.0"
 black = "^24.4.2"
-flake8 = "^7.0.0"
+ruff = "^0.8.0"
 mypy = "^1.8.0"
 pandas-stubs = "^2.2.0"
 types-requests = "^2.31.0"
 sqlalchemy-stubs = "^0.4.0"
 nox = "^2026.2.9"
 nox-poetry = "^1.2.0"
+pre-commit = "^4.0.0"
 psycopg = {extras = ["binary"], version = "^3.3.3"}
 
 [build-system]

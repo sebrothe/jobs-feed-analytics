@@ -23,6 +23,31 @@ class TestIngestFeedPagesIntegration:
 
         mock_crawl.assert_called_once()
 
+    @patch("job_skill_demand.pipeline.feed_ingestion.latest_metadata_from_db")
+    @patch("job_skill_demand.pipeline.feed_ingestion._crawl_feed_pages")
+    def test_ingest_feed_pages_uses_last_fetched_feed_url(self, mock_crawl, mock_latest):
+        """After first run, start from last fetched page (feed_url) not default."""
+        import pandas as pd
+
+        mock_con = MagicMock()
+        mock_latest.return_value = pd.DataFrame(
+            [
+                {
+                    "feed_url": "/api/v1/feed?page=5000",
+                    "last_modified": pd.Timestamp("2026-03-11 07:00:18", tz="UTC"),
+                    "etag": "abc123",
+                }
+            ]
+        )
+
+        ingest_feed_pages(con=mock_con)
+
+        mock_crawl.assert_called_once()
+        call_kwargs = mock_crawl.call_args[1]
+        assert call_kwargs["start_url"] == "https://pam-stilling-feed.nav.no/api/v1/feed?page=5000"
+        assert call_kwargs["last_modified"] is not None
+        assert call_kwargs["etag"] == "abc123"
+
 
 @patch("job_skill_demand.pipeline.feed_ingestion._fetch_feed_url")
 @patch("job_skill_demand.pipeline.feed_ingestion._execute_sql_merge")
