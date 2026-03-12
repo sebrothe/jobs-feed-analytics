@@ -12,4 +12,3 @@ def test_aggregate_by_region_calls_execute_stored_sql(mock_execute):
     aggregate_by_region(con)
 
     mock_execute.assert_called_once_with(con=con, sql_file_name="counts_by_region.sql")
-

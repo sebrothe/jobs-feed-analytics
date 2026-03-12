@@ -1,7 +1,6 @@
 """Tests for path utilities."""
 
 from pathlib import Path
-import os
 
 import pytest
 
@@ -65,4 +64,3 @@ class TestListFilesByExtension:
 
         names = {p.name for p in result}
         assert names == {"a.sql", "b.sql"}
-

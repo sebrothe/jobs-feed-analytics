@@ -10,9 +10,7 @@ from job_skill_demand.pipeline.bootstrap_database import bootstrap_database
 
 @patch("job_skill_demand.pipeline.bootstrap_database.resources.files")
 @patch("job_skill_demand.pipeline.bootstrap_database.text")
-def test_bootstrap_database_creates_schemas_and_executes_ddls(
-    mock_text, mock_files
-):
+def test_bootstrap_database_creates_schemas_and_executes_ddls(mock_text, mock_files):
     con = MagicMock()
 
     ddl = MagicMock()
@@ -52,4 +50,3 @@ def test_bootstrap_database_raises_on_ddl_error(mock_text, mock_files):
 
     with pytest.raises(RuntimeError, match="Failed executing DDL file"):
         bootstrap_database(con)
-

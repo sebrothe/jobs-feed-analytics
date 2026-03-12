@@ -1,5 +1,5 @@
 CREATE TABLE IF NOT EXISTS silver.feed_entries (
-    uuid TEXT,
+    uuid TEXT PRIMARY KEY,
     sist_endret TIMESTAMPTZ,
     status TEXT,
     published TIMESTAMPTZ,
@@ -20,7 +20,6 @@ CREATE TABLE IF NOT EXISTS silver.feed_entries (
     engagementtype TEXT,
     extent TEXT,
     starttime TEXT,
-    positioncount TEXT,
-    sector TEXT,
-    _fetched_at TIMESTAMPTZ
+    positioncount INT,
+    sector TEXT
 );
