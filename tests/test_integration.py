@@ -25,7 +25,9 @@ class TestIngestFeedPagesIntegration:
 
     @patch("job_skill_demand.pipeline.feed_ingestion.latest_metadata_from_db")
     @patch("job_skill_demand.pipeline.feed_ingestion._crawl_feed_pages")
-    def test_ingest_feed_pages_uses_last_fetched_feed_url(self, mock_crawl, mock_latest):
+    def test_ingest_feed_pages_uses_last_fetched_feed_url(
+        self, mock_crawl, mock_latest
+    ):
         """After first run, start from last fetched page (feed_url) not default."""
         import pandas as pd
 
@@ -44,7 +46,10 @@ class TestIngestFeedPagesIntegration:
 
         mock_crawl.assert_called_once()
         call_kwargs = mock_crawl.call_args[1]
-        assert call_kwargs["start_url"] == "https://pam-stilling-feed.nav.no/api/v1/feed?page=5000"
+        assert (
+            call_kwargs["start_url"]
+            == "https://pam-stilling-feed.nav.no/api/v1/feed?page=5000"
+        )
         assert call_kwargs["last_modified"] is not None
         assert call_kwargs["etag"] == "abc123"
 

@@ -72,13 +72,11 @@ def latest_metadata_from_db(
     )
     if len(sorted_meta) > 1:
         latest_date_id = tuple(sorted_meta.iloc[0][["date", "id"]].tolist())
-        logger.info(
-            f"""
+        logger.info(f"""
             Multiple metadata rows present, using latest date and id:
             date = {latest_date_id[0]}
             id = {latest_date_id[1]}
-        """
-        )
+        """)
     return sorted_meta.head(1)
 
 
@@ -188,12 +186,10 @@ def _crawl_feed_pages(
             )
 
             if n_pages == 0 and response.status_code == 304:
-                logger.info(
-                    """
+                logger.info("""
                     Feed unchanged since last run (304 Not Modified).
                     Nothing to ingest.
-                """
-                )
+                """)
                 return None
             n_pages += 1
 
@@ -462,10 +458,8 @@ def ingest_feed_entries(
         if len(entries_all) > 0:
             _flush_entries(con, entries_all)
 
-    logger.info(
-        f"""In total:
+    logger.info(f"""In total:
         {n_entries_ingested} new feed entries ingested,
         {n_entries_skipped} feed entries skipped
         {n_entries_errors} errors on request
-    """
-    )
+    """)
