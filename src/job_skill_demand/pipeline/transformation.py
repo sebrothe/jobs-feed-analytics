@@ -22,21 +22,22 @@ def extract_dimension_tables(con: Connection, df: pd.DataFrame) -> None:
     silver_keys = ["uuid", "sist_endret"]
 
     nested_to_sql = {
-        "ad_content_work_locations": "work_locations_merge.sql",
-        "ad_content_occupation_categories": "occupations_merge.sql",
-        "ad_content_category_list": "categories_merge.sql",
+        "ad_content_work_locations": ("work_locations_merge.sql", ["uuid"]),
+        "ad_content_occupation_categories": ("occupations_merge.sql", ["uuid"]),
+        "ad_content_category_list": ("categories_merge.sql", ["uuid", "category_type"]),
     }
 
     missing = [c for c in nested_to_sql if c not in df.columns]
     if missing:
         raise ValueError(f"Missing nested columns in bronze data: {missing}")
 
-    for nest, sql_file in nested_to_sql.items():
+    for nest, (sql_file, dedup_keys) in nested_to_sql.items():
         dim_df = _create_dim_table_from_semistructured(
             df=df,
             nest=nest,
             keys=silver_keys,
         )
+        dim_df = dim_df.drop_duplicates(subset=dedup_keys, keep="first")
         _execute_sql_merge(
             con=con,
             sql_file_name=sql_file,
@@ -63,6 +64,16 @@ def bronze_to_silver(con: Connection) -> None:
     if df.empty:
         raise RuntimeError("No ingested entries found.")
 
-    logger.info(f"Bronze table contains {len(df)} entries.")
+    logger.info(f"Bronze table contains {len(df)} entries before filtering.")
+
+    # Keep only latest ACTIVE version per uuid, to mirror silver.feed_entries
+    df = df[df["status"] == "ACTIVE"].copy()
+    if df.empty:
+        raise RuntimeError("No ACTIVE entries found in bronze feed.")
+
+    df = df.sort_values(["uuid", "sist_endret"], ascending=[True, False])
+    df = df.drop_duplicates(subset=["uuid"], keep="first")
+
+    logger.info(f"Using {len(df)} latest ACTIVE entries for dimension tables.")
 
     extract_dimension_tables(con=con, df=df)

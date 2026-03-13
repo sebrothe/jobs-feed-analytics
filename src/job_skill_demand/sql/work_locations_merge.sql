@@ -18,7 +18,8 @@ SELECT
     county,
     municipal
 FROM :schema.:table
-ON CONFLICT (uuid, sist_endret) DO UPDATE SET
+ON CONFLICT (uuid) DO UPDATE SET
+    sist_endret = EXCLUDED.sist_endret,
     country = EXCLUDED.country,
     address = EXCLUDED.address,
     city = EXCLUDED.city,

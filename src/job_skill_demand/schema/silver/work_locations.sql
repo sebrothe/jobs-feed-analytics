@@ -6,5 +6,6 @@ CREATE TABLE IF NOT EXISTS silver.work_locations (
     city TEXT,
     postal_code TEXT,
     county TEXT,
-    municipal TEXT
+    municipal TEXT,
+    PRIMARY KEY (uuid)
 );
