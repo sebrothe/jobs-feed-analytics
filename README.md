@@ -15,12 +15,14 @@ Pipeline that ingests the [NAV PAM Stilling](https://arbeidsplassen.nav.no) job 
   - `silver.work_locations`: un-nested `ad_content_work_locations` (one row per location per posting).
   - `silver.occupations`: un-nested `ad_content_occupation_categories` (one row per occupation per posting).
   - `silver.categories`: un-nested `ad_content_category_list` (ESCO/JANZZ/STYRK categories per posting).
-  
+
   Dimension tables are built by:
   - Unnesting the semistructured columns in pandas via `_create_dim_table_from_semistructured`.
   - Registering the resulting DataFrames as temporary tables with `_register_temp_table`.
   - Executing merge SQL files (`work_locations_merge.sql`, `occupations_merge.sql`, `categories_merge.sql`) to `INSERT ... ON CONFLICT` into the silver schema.
-- **Gold**: Aggregations (e.g. counts by region).
+- **Gold**: Aggregations for analytics and dashboards:
+  - **Flow metrics** (by published date): `gold.aggregated_counts`, `gold.counts_by_region` — job postings and positions *published* during each day/month.
+  - **Stock metrics** (active at month x): `gold.active_counts_by_month`, `gold.active_counts_by_region_month` — postings and vacant positions that were *live/open* during each month (published before end of month, not yet expired at start of month).
 
 Idempotent merges (SQL `ON CONFLICT ... DO UPDATE`), resume from latest metadata (watermark), and conditional GET for unchanged feed.
 
@@ -46,6 +48,28 @@ This 30‑second window was chosen after inspecting the distribution of differen
 
 - **Python** (3.12+, Poetry), **Postgres**, **Airflow**, **Docker**
 - Run the `job_skill_demand_ingest` DAG for ingestion and transformation.
+
+## Notebooks
+
+Notebooks live in `notebooks/` and follow a naming convention: `{audience}_{topic}.ipynb` (e.g. `analyst_gold_overview`, `admin_db_operations`, `dev_api_debugging`).
+
+| Notebook | Audience | Purpose |
+|---------|----------|---------|
+| `analyst_gold_overview.ipynb` | Analysts | High-level visualization of aggregated job market data. Monthly aggregation, last 12 months. Flow metrics (published) and stock metrics (active at month x). |
+| `analyst_silver_explorer.ipynb` | Analysts | Exploratory analysis of the silver layer — data shape, coverage, and basic patterns. |
+| `analyst_silver_deep_dive.ipynb` | Analysts | In-depth analytics on silver — job market dynamics, geographic patterns, occupation demand, and skill taxonomy usage. |
+| `admin_db_operations.ipynb` | Platform admins | Schema bootstrap, DDL refresh, and server checks. |
+| `dev_api_debugging.ipynb` | Developers | Conditional request headers, API comparison, and diagnostic queries. |
+
+**Analyst gold overview structure** — sections in `analyst_gold_overview.ipynb`:
+
+1. Active job postings and vacant positions (stock metrics)
+2. Monthly job market trends — published (flow metrics), with flow vs stock comparison
+3. Regional distribution (published) and regional active postings (latest month)
+4. Norway map by fylke
+5. Summary statistics (flow and stock metrics)
+
+**Prerequisites:** Run the stack (Docker Compose) and ingest data via the DAG before using notebooks. Notebooks connect to Postgres at `localhost:55432` by default.
 
 ## Docker Compose
 

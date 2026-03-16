@@ -35,4 +35,3 @@ INNER JOIN latest_entries le
    AND le.rn = 1
 WHERE lp.rn = 1
 order by diff_seconds desc;
-

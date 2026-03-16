@@ -3,7 +3,7 @@ from sqlalchemy.engine import Connection
 from job_skill_demand.functions.database import _execute_stored_sql
 
 
-def aggregate_by_region(con: Connection):
+def aggregate_by_region(con: Connection) -> None:
     """Aggregate job market analytics by geographic region.
 
     Executes SQL aggregation query to compute job counts, skill demand, and
@@ -20,3 +20,35 @@ def aggregate_by_region(con: Connection):
         Exception: If SQL execution fails or gold schema is not initialized.
     """
     _execute_stored_sql(con=con, sql_file_name="counts_by_region.sql")
+
+
+def aggregate_active_counts(con: Connection) -> None:
+    """Aggregate active job postings and vacant positions by month (stock metrics).
+
+    Populates gold.active_counts_by_month and gold.active_counts_by_region_month
+    with counts of postings that were active during each month (published before
+    end of month and not yet expired at start of month).
+
+    Args:
+        con: SQLAlchemy database connection with execute permissions.
+
+    Returns:
+        None. Aggregation results written to gold schema tables.
+    """
+    _execute_stored_sql(con=con, sql_file_name="active_counts_by_month.sql")
+    _execute_stored_sql(con=con, sql_file_name="active_counts_by_region_month.sql")
+
+
+def aggregate_daily_counts(con: Connection) -> None:
+    """Aggregate daily job posting and position counts.
+
+    Populates gold.aggregated_counts with total job postings and total
+    positions per published date for time-series overview and dashboards.
+
+    Args:
+        con: SQLAlchemy database connection with execute permissions.
+
+    Returns:
+        None. Aggregation results written to gold.aggregated_counts.
+    """
+    _execute_stored_sql(con=con, sql_file_name="aggregated_counts.sql")
