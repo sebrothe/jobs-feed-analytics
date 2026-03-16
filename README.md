@@ -1,86 +1,159 @@
-# Job Skill Demand — Data Platform
+# Job Skill Demand — Analytics Data Platform
 
-Pipeline that ingests the [NAV PAM Stilling](https://arbeidsplassen.nav.no) job feed into a Postgres-based analytics layer. Built to showcase modern data-platform concepts: idempotent writes, history storage, and watermark-based resume.
+[![Tests](https://github.com/srothe/jobs-feed-analytics/actions/workflows/tests.yml/badge.svg)](https://github.com/srothe/jobs-feed-analytics/actions/workflows/tests.yml)
+![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-3776AB?logo=python&logoColor=white)
+![Airflow 3.1](https://img.shields.io/badge/Airflow-3.1-017CEE?logo=apacheairflow&logoColor=white)
+![PostgreSQL 16](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
 
-## Data source
+A production-grade data pipeline that ingests Norway's public job feed ([NAV PAM Stilling](https://arbeidsplassen.nav.no)) into a Postgres-based analytics layer. Built to demonstrate modern data engineering practices: medallion architecture, idempotent pipelines, incremental processing, and robust observability.
+
+| Layer | Technology |
+|-------|------------|
+| Language | Python 3.12+ |
+| Dependencies | Poetry |
+| Orchestration | Apache Airflow 3.1 (LocalExecutor) |
+| Storage | PostgreSQL 16 |
+| Containerization | Docker Compose |
+| Testing | pytest, 80% min coverage |
+| Quality | Black, Ruff, mypy, pre-commit |
+| CI/CD | GitHub Actions |
+
+---
+
+## Why This Project?
+
+This platform showcases **end-to-end data engineering** — from raw API ingestion through curated analytics. It reflects real-world concerns: handling paginated external APIs, preserving full history, avoiding redundant fetches, and delivering actionable insights for job market analysis.
+
+---
+
+## Data Engineering Highlights
+
+| Practice | Implementation |
+|----------|----------------|
+| **Medallion architecture** | Bronze (raw history) → Silver (curated, active-only) → Gold (aggregated metrics) |
+| **Idempotent writes** | SQL `ON CONFLICT ... DO UPDATE` for safe re-runs and backfills |
+| **Incremental processing** | Watermark-based resume; conditional GET (304) to skip unchanged pages |
+| **Schema design** | Fact and dimension tables; unnesting semistructured JSON into relational models |
+| **Flow vs stock metrics** | Published counts (flow) and active-at-month counts (stock) for accurate trend analysis |
+| **Testability** | Unit and integration tests; 80% coverage enforced; nox + pre-commit |
+| **Operational readiness** | Airflow DAGs, Docker Compose, CI/CD (GitHub Actions), type hints (mypy) |
+
+---
+
+## Data Flow
+
+```
+NAV PAM Stilling API
+        │
+        ▼
+┌───────────────┐    Conditional GET (304), Bearer auth,
+│  Feed Crawl   │    paginated with watermark resume
+└───────┬───────┘
+        │
+        ▼
+┌───────────────┐    Full history — every page, every entry version
+│    BRONZE     │    ON CONFLICT (uuid, sist_endret) DO UPDATE
+│  (raw store)  │    feed_pages_and_items, feed_entries_and_ad_content
+└───────┬───────┘
+        │
+        ▼
+┌───────────────┐    Latest ACTIVE version per entry
+│    SILVER     │    Dimension tables unnested from JSON:
+│  (curated)    │    work_locations, occupations, categories
+└───────┬───────┘
+        │
+        ▼
+┌───────────────┐    Flow metrics (published per day/month)
+│     GOLD      │    Stock metrics (active openings per month)
+│ (aggregated)  │    Keyword trends (AI, cloud, tools by month)
+└───────────────┘    Regional breakdowns
+        │
+        ▼
+   Notebooks / Dashboards (Plotly)
+```
+
+---
+
+## Architecture
+
+### Data Source
 
 - **API**: [NAV PAM Stilling feed](https://pam-stilling-feed.ekstern.dev.nav.no/swagger) (OpenAPI)
 - Paginated feed (`/api/v1/feed`, `next_url`), conditional GET (304), Bearer auth; entry details via `/api/v1/feedentry/{entryId}`.
 
-## Architecture
+### Bronze Layer
 
-- **Bronze**: Full history — all feed pages and entry versions (active and inactive).
-- **Silver**: One row per entry = *as-it-was when last ACTIVE* (latest version per entry when it had `status=ACTIVE`). Downstream gets only active-entry data. The silver layer also contains dimension tables derived from nested JSON in the feed:
-  - `silver.feed_entries`: flat fact table for active job postings, populated by `src/job_skill_demand/sql/feed_entries.sql`.
-  - `silver.work_locations`: un-nested `ad_content_work_locations` (one row per location per posting).
-  - `silver.occupations`: un-nested `ad_content_occupation_categories` (one row per occupation per posting).
-  - `silver.categories`: un-nested `ad_content_category_list` (ESCO/JANZZ/STYRK categories per posting).
+Full history — all feed pages and entry versions (active and inactive). Raw data preserved for auditability and reprocessing.
 
-  Dimension tables are built by:
-  - Unnesting the semistructured columns in pandas via `_create_dim_table_from_semistructured`.
-  - Registering the resulting DataFrames as temporary tables with `_register_temp_table`.
-  - Executing merge SQL files (`work_locations_merge.sql`, `occupations_merge.sql`, `categories_merge.sql`) to `INSERT ... ON CONFLICT` into the silver schema.
-- **Gold**: Aggregations for analytics and dashboards:
-  - **Flow metrics** (by published date): `gold.aggregated_counts`, `gold.counts_by_region` — job postings and positions *published* during each day/month.
-  - **Stock metrics** (active at month x): `gold.active_counts_by_month`, `gold.active_counts_by_region_month` — postings and vacant positions that were *live/open* during each month (published before end of month, not yet expired at start of month).
-  - **Keyword analytics**: `gold.keyword_occurrences_by_month` — counts of active postings mentioning AI terms (AI, KI, Kunstig intelligens), cloud platforms (Databricks, Azure, AWS, GCP, Snowflake), or tools/skills (dbt, SQL, Python, ETL, ELT) in title or description, by month.
+### Silver Layer
 
-Idempotent merges (SQL `ON CONFLICT ... DO UPDATE`), resume from latest metadata (watermark), and conditional GET for unchanged feed.
+One row per entry = *as-it-was when last ACTIVE* (latest version per entry when it had `status=ACTIVE`). Downstream gets only active-entry data. Dimension tables derived from nested JSON:
 
-## sist_endret matching between feed pages and entries
-The NAV feed exposes timestamps for when an entry was last changed both on the page level and on the entry detail level:
-- Page level: _feed_entry_sist_endret in bronze.feed_pages_and_items
-- Entry level: sist_endret in bronze.feed_entries_and_ad_content
+- `silver.feed_entries`: flat fact table for active job postings
+- `silver.work_locations`: un-nested `ad_content_work_locations` (one row per location per posting)
+- `silver.occupations`: un-nested `ad_content_occupation_categories`
+- `silver.categories`: un-nested `ad_content_category_list` (ESCO/JANZZ/STYRK taxonomies)
 
-Empirically these two timestamps differ by a small, systemic delay (typically around 10–15 seconds) due to how the feed pages and the entry endpoint are updated and propagated.
+Dimension tables are built by unnesting semistructured columns in pandas, registering temp tables, and executing merge SQL (`INSERT ... ON CONFLICT`).
 
-To avoid redundant HTTP calls while never missing true content changes, the pipeline uses a tolerant matching strategy when deciding which entries still need to be fetched:
+### Gold Layer
 
-- src/job_skill_demand/sql/select_entries_to_fetch.sql selects the latest ACTIVE entry per UUID from bronze.feed_pages_and_items.
-- It then left joins to bronze.feed_entries_and_ad_content on uuid and a small time window on sist_endret. Entries are treated as already ingested if there exists a row where:
-```sql
-ABS(EXTRACT(EPOCH FROM (fe.sist_endret - lae.sist_endret))) < 30
+Aggregations for analytics and dashboards:
+
+- **Flow metrics** (by published date): `gold.aggregated_counts`, `gold.counts_by_region` — job postings and positions *published* during each day/month
+- **Stock metrics** (active at month x): `gold.active_counts_by_month`, `gold.active_counts_by_region_month` — postings that were *live/open* during each month
+- **Keyword analytics**: `gold.keyword_occurrences_by_month` — counts of active postings mentioning AI terms, cloud platforms (Databricks, Azure, AWS, GCP, Snowflake), or skills (dbt, SQL, Python, ETL, ELT) in title or description, by month
+
+---
+
+## sist_endret Matching (Feed vs Entry Timestamps)
+
+The NAV feed exposes timestamps for when an entry was last changed both on the page level and on the entry detail level. Empirically these differ by a small, systemic delay (~10–15 seconds) due to propagation.
+
+To avoid redundant HTTP calls while never missing true content changes, the pipeline uses a tolerant matching strategy:
+
+- `select_entries_to_fetch.sql` selects the latest ACTIVE entry per UUID from `bronze.feed_pages_and_items`
+- Left joins to `bronze.feed_entries_and_ad_content` on uuid and a 30-second window on `sist_endret`
+- Entries are treated as already ingested if a near-match exists: `ABS(EXTRACT(EPOCH FROM (fe.sist_endret - lae.sist_endret))) < 30`
+- Only entries with no such near-match are fetched again from the entry API
+
+The 30-second window was chosen after inspecting the distribution of differences using `diagnostic_compare_sist_endret.sql`. Historical precision is preserved: bronze tables and `ON CONFLICT (uuid, sist_endret)` keys still use exact timestamps.
+
+---
+
+## AI-Assisted Development
+
+This project was developed with **AI coding agents** (Cursor) as part of the engineering workflow. The division of work:
+
+| Area | Agent role | Engineer role |
+|------|-------------|---------------|
+| **Architecture and design** | Prototype alternatives, run diagnostic queries | Evaluate trade-offs (e.g., flow vs stock metrics, 30-second timestamp tolerance) |
+| **SQL transformations** | Draft merge statements and window functions | Review logic, refine edge cases |
+| **Test scaffolding** | Generate fixtures and mock setups | Define what to test |
+| **Refactoring** | Handle mechanical renames and wiring | Define interface boundaries |
+| **Documentation** | Draft from code context | Edit for accuracy and tone |
+
+Project conventions (`.cursor/rules`, AGENTS.md) guide agents toward idiomatic, maintainable code. Architecture decisions, data modeling choices, and quality standards remain human-driven; agents accelerate implementation and exploration.
+
+**Future direction**: Agentic workflows fit data platforms well — e.g., auto-generating schema migrations from data drift, suggesting pipeline optimizations from execution logs, or triggering alerts when anomaly detection flags unusual patterns. This project’s clear layering and test coverage make it a strong candidate for such extensions.
+
+---
+
+## Pipeline (Airflow DAG)
+
 ```
-- Only entries with no such near-match are fetched again from the entry API.
+start → bootstrap_database → ingest_feed_pages → ingest_feed_entries
+     → process_silver_tables → process_gold_tables → end
+```
 
-This 30‑second window was chosen after inspecting the distribution of differences between the page and entry timestamps using src/job_skill_demand/sql/diagnostic_compare_sist_endret.sql in the development notebook. The window comfortably covers the observed systemic skew while being small relative to real content edits (which occur on the order of minutes or more). Historical precision is preserved: the bronze table and the ON CONFLICT (uuid, sist_endret) keys still use exact timestamps.
+- **Schedule**: `@daily` (configurable via `JOBS_FEED_DAG_SCHEDULE`)
+- **Retries**: 2 per task, 5-minute delay
+- **Concurrency**: `max_active_runs=1` to prevent overlapping ingestion
 
-## Stack
+---
 
-- **Python** (3.12+, Poetry), **Postgres**, **Airflow**, **Docker**
-- Run the `job_skill_demand_ingest` DAG for ingestion and transformation.
-
-## Notebooks
-
-Notebooks live in `notebooks/` as Python scripts (`.py`) for version control, using [Jupytext](https://jupytext.readthedocs.io/) with the `py:percent` format. Naming convention: `{audience}_{topic}.py` (e.g. `analyst_gold_overview`, `admin_db_operations`, `dev_api_debugging`).
-
-| Notebook | Audience | Purpose |
-|---------|----------|---------|
-| `analyst_gold_overview.py` | Analysts | High-level visualization of aggregated job market data. Monthly aggregation, last 12 months. Flow metrics (published) and stock metrics (active at month x). |
-| `analyst_silver_explorer.py` | Analysts | Exploratory analysis of the silver layer — data shape, coverage, and basic patterns. |
-| `analyst_silver_deep_dive.py` | Analysts | In-depth analytics on silver — job market dynamics, geographic patterns, occupation demand, and skill taxonomy usage. |
-| `admin_db_operations.py` | Platform admins | Schema bootstrap, DDL refresh, and server checks. |
-| `dev_api_debugging.py` | Developers | Conditional request headers, API comparison, and diagnostic queries. |
-
-**Analyst gold overview structure** — sections in `analyst_gold_overview.py`:
-
-1. Active job postings and vacant positions (stock metrics)
-2. Monthly job market trends — published (flow metrics), with flow vs stock comparison
-3. Regional distribution (published) and regional active postings (latest month)
-4. Norway map by fylke
-5. Summary statistics (flow and stock metrics)
-6. Keyword trends in job descriptions — cloud platforms and skills (incl. AI) time series, stock metrics
-
-**Workflow:** Edit the `.py` files directly. To run as notebooks:
-
-- **JupyterLab**: Open a `.py` file — Jupytext renders it as a notebook; edits save back to `.py`.
-- **VS Code**: Use the Python Interactive Window (Run Cell on `# %%` blocks) or install the [vscode-jupytext-sync](https://github.com/caenrigen/vscode-jupytext-sync) extension for paired sync.
-
-**Prerequisites:** Run the stack (Docker Compose) and ingest data via the DAG before using notebooks. Notebooks connect to Postgres at `localhost:55432` by default.
-
-## Docker Compose
-
-To run the full local stack (Postgres, Airflow, and supporting services):
+## Quick Start
 
 ```bash
 docker compose build
@@ -89,13 +162,33 @@ docker compose up
 
 Then open the Airflow UI and trigger the `job_skill_demand_ingest` DAG to ingest and transform data through bronze → silver → gold.
 
-## Scheduled triggers
+---
 
-The Airflow scheduler runs the DAG daily (`@daily`), which matches how often NAV's feed updates. DAGs are paused at creation — unpause in the Airflow UI before the first run.
+## Notebooks
 
-For one-off runs, use **Trigger DAG** in the Airflow UI.
+Notebooks live in `notebooks/` as Python scripts (`.py`) for version control, using [Jupytext](https://jupytext.readthedocs.io/) with the `py:percent` format. Naming convention: `{audience}_{topic}.py`.
 
-## Tests
+| Notebook | Audience | Purpose |
+|----------|----------|---------|
+| `analyst_gold_overview.py` | Analysts | High-level visualization of aggregated job market data. Flow and stock metrics, regional distribution, keyword trends (AI, cloud, skills). |
+| `analyst_silver_explorer.py` | Analysts | Exploratory analysis of the silver layer — data shape, coverage, and basic patterns. |
+| `analyst_silver_deep_dive.py` | Analysts | In-depth analytics — job market dynamics, geographic patterns, occupation demand, skill taxonomy usage. |
+| `admin_db_operations.py` | Platform admins | Schema bootstrap, DDL refresh, and server checks. |
+| `dev_api_debugging.py` | Developers | Conditional request headers, API comparison, and diagnostic queries. |
+
+**Workflow:** Edit the `.py` files directly. JupyterLab renders them as notebooks via Jupytext; VS Code users can use the Python Interactive Window or [vscode-jupytext-sync](https://github.com/caenrigen/vscode-jupytext-sync).
+
+**Prerequisites:** Run the stack (Docker Compose) and ingest data via the DAG. Notebooks connect to Postgres at `localhost:55432` by default.
+
+---
+
+## Scheduled Triggers
+
+The Airflow scheduler runs the DAG daily (`@daily`), matching NAV's feed update frequency. DAGs are paused at creation — unpause in the Airflow UI before the first run. For one-off runs, use **Trigger DAG** in the Airflow UI.
+
+---
+
+## Tests & Quality
 
 Run tests via [nox](https://nox.thea.codes/) (recommended):
 
@@ -106,23 +199,12 @@ nox -s coverage
 
 Unit tests run by default; integration tests: `nox -s coverage -- -m integration`. Coverage is enforced (see [tests/README.md](tests/README.md)).
 
-## Nox sessions
-
-This project provides nox sessions for tests and linting:
-
-```bash
-poetry install --with dev
-nox
-```
-
-Sessions:
-
-- `coverage`: pytest with coverage (80% enforced)
-- `black`: format code
-- `lint`: Ruff linting
-- `type_check`: mypy
-
-List and run sessions explicitly:
+| Session | Command | Purpose |
+|---------|---------|---------|
+| `coverage` | `nox -s coverage` | pytest with 80% coverage |
+| `black` | `nox -s black` | Format code |
+| `lint` | `nox -s lint` | Ruff linting |
+| `type_check` | `nox -s type_check` | mypy |
 
 ```bash
 nox -l              # list available sessions
@@ -130,4 +212,36 @@ nox -s coverage     # run tests with coverage
 nox -s black        # format code
 nox -s lint         # run Ruff
 nox -s type_check   # run mypy
+```
+
+---
+
+## Project Structure
+
+```
+pit/
+├── dags/                        # Airflow DAG definitions
+│   └── jobs_feed_dag.py
+├── src/job_skill_demand/
+│   ├── functions/               # Reusable building blocks
+│   │   ├── api.py               #   HTTP client, auth, conditional GET
+│   │   ├── database.py          #   SQL execution, merge helpers
+│   │   └── transform.py        #   Column normalization, JSON unnesting
+│   ├── pipeline/                # Orchestration-level logic
+│   │   ├── bootstrap_database.py
+│   │   ├── feed_ingestion.py
+│   │   ├── transformation.py
+│   │   └── aggregation.py
+│   ├── schema/                  # DDL organized by layer
+│   │   ├── bronze/
+│   │   ├── silver/
+│   │   └── gold/
+│   ├── sql/                     # Transformation and merge SQL
+│   └── utils/                   # Paths, SQL loader, timestamps
+├── tests/                       # Unit + integration tests
+├── notebooks/                   # Jupytext .py notebooks
+├── docker-compose.yaml          # Full local stack
+├── Dockerfile                   # Airflow image with project deps
+├── noxfile.py                   # Test, lint, format, type-check
+└── pyproject.toml               # Poetry config
 ```
