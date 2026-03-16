@@ -51,23 +51,28 @@ This 30‑second window was chosen after inspecting the distribution of differen
 
 ## Notebooks
 
-Notebooks live in `notebooks/` and follow a naming convention: `{audience}_{topic}.ipynb` (e.g. `analyst_gold_overview`, `admin_db_operations`, `dev_api_debugging`).
+Notebooks live in `notebooks/` as Python scripts (`.py`) for version control, using [Jupytext](https://jupytext.readthedocs.io/) with the `py:percent` format. Naming convention: `{audience}_{topic}.py` (e.g. `analyst_gold_overview`, `admin_db_operations`, `dev_api_debugging`).
 
 | Notebook | Audience | Purpose |
 |---------|----------|---------|
-| `analyst_gold_overview.ipynb` | Analysts | High-level visualization of aggregated job market data. Monthly aggregation, last 12 months. Flow metrics (published) and stock metrics (active at month x). |
-| `analyst_silver_explorer.ipynb` | Analysts | Exploratory analysis of the silver layer — data shape, coverage, and basic patterns. |
-| `analyst_silver_deep_dive.ipynb` | Analysts | In-depth analytics on silver — job market dynamics, geographic patterns, occupation demand, and skill taxonomy usage. |
-| `admin_db_operations.ipynb` | Platform admins | Schema bootstrap, DDL refresh, and server checks. |
-| `dev_api_debugging.ipynb` | Developers | Conditional request headers, API comparison, and diagnostic queries. |
+| `analyst_gold_overview.py` | Analysts | High-level visualization of aggregated job market data. Monthly aggregation, last 12 months. Flow metrics (published) and stock metrics (active at month x). |
+| `analyst_silver_explorer.py` | Analysts | Exploratory analysis of the silver layer — data shape, coverage, and basic patterns. |
+| `analyst_silver_deep_dive.py` | Analysts | In-depth analytics on silver — job market dynamics, geographic patterns, occupation demand, and skill taxonomy usage. |
+| `admin_db_operations.py` | Platform admins | Schema bootstrap, DDL refresh, and server checks. |
+| `dev_api_debugging.py` | Developers | Conditional request headers, API comparison, and diagnostic queries. |
 
-**Analyst gold overview structure** — sections in `analyst_gold_overview.ipynb`:
+**Analyst gold overview structure** — sections in `analyst_gold_overview.py`:
 
 1. Active job postings and vacant positions (stock metrics)
 2. Monthly job market trends — published (flow metrics), with flow vs stock comparison
 3. Regional distribution (published) and regional active postings (latest month)
 4. Norway map by fylke
 5. Summary statistics (flow and stock metrics)
+
+**Workflow:** Edit the `.py` files directly. To run as notebooks:
+
+- **JupyterLab**: Open a `.py` file — Jupytext renders it as a notebook; edits save back to `.py`.
+- **VS Code**: Use the Python Interactive Window (Run Cell on `# %%` blocks) or install the [vscode-jupytext-sync](https://github.com/caenrigen/vscode-jupytext-sync) extension for paired sync.
 
 **Prerequisites:** Run the stack (Docker Compose) and ingest data via the DAG before using notebooks. Notebooks connect to Postgres at `localhost:55432` by default.
 
