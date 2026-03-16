@@ -1,6 +1,7 @@
 -- Keyword occurrences in job descriptions (title + description) by month (stock metrics).
 -- Same active-at-month logic as active_counts_by_month.sql.
--- Keywords: AI-related (AI, KI, Kunstig intelligens), cloud platforms (Databricks, Azure, AWS, GCP, Snowflake).
+-- Keywords: AI (AI, KI, Kunstig intelligens), cloud (Databricks, Azure, AWS, GCP, Snowflake),
+-- tools/skills (dbt, SQL, Python, ETL, ELT).
 WITH month_series AS (
     SELECT date_trunc('month', d)::date AS month
     FROM generate_series(
@@ -54,6 +55,26 @@ keyword_counts AS (
     UNION ALL
     SELECT month, 'Snowflake', COUNT(DISTINCT uuid), COALESCE(SUM(positioncount), 0)::INTEGER
     FROM active_entries WHERE title_and_desc ILIKE '%Snowflake%'
+    GROUP BY month
+    UNION ALL
+    SELECT month, 'dbt', COUNT(DISTINCT uuid), COALESCE(SUM(positioncount), 0)::INTEGER
+    FROM active_entries WHERE title_and_desc ~* '\mdbt\M'
+    GROUP BY month
+    UNION ALL
+    SELECT month, 'SQL', COUNT(DISTINCT uuid), COALESCE(SUM(positioncount), 0)::INTEGER
+    FROM active_entries WHERE title_and_desc ~* '\mSQL\M'
+    GROUP BY month
+    UNION ALL
+    SELECT month, 'Python', COUNT(DISTINCT uuid), COALESCE(SUM(positioncount), 0)::INTEGER
+    FROM active_entries WHERE title_and_desc ILIKE '%python%'
+    GROUP BY month
+    UNION ALL
+    SELECT month, 'ETL', COUNT(DISTINCT uuid), COALESCE(SUM(positioncount), 0)::INTEGER
+    FROM active_entries WHERE title_and_desc ~* '\mETL\M'
+    GROUP BY month
+    UNION ALL
+    SELECT month, 'ELT', COUNT(DISTINCT uuid), COALESCE(SUM(positioncount), 0)::INTEGER
+    FROM active_entries WHERE title_and_desc ~* '\mELT\M'
     GROUP BY month
 )
 INSERT INTO gold.keyword_occurrences_by_month (

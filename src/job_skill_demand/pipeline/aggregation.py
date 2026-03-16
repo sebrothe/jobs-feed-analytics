@@ -45,8 +45,9 @@ def aggregate_keyword_occurrences(con: Connection) -> None:
     """Aggregate keyword occurrences in job descriptions by month (stock metrics).
 
     Populates gold.keyword_occurrences_by_month with counts of active postings
-    that mention AI-related terms (AI, KI, Kunstig intelligens) or cloud
-    platforms (Databricks, Azure, AWS, GCP, Snowflake) in title or description.
+    that mention AI terms (AI, KI, Kunstig intelligens), cloud platforms
+    (Databricks, Azure, AWS, GCP, Snowflake), or tools/skills (dbt, SQL, Python,
+    ETL, ELT) in title or description.
 
     Args:
         con: SQLAlchemy database connection with execute permissions.
