@@ -61,6 +61,8 @@ x-airflow-common:
     # The following line can be used to set a custom config file, stored in the local config folder
     AIRFLOW_CONFIG: '/opt/airflow/config/airflow.cfg'
     TOKEN_URL: 'https://pam-stilling-feed.nav.no/api/publicToken'
+    # DAG schedule: @daily, 0 */12 * * * (twice daily), 0 */6 * * * (every 6h), 0 2 * * 1 (weekly Mon 2am)
+    JOBS_FEED_DAG_SCHEDULE: ${JOBS_FEED_DAG_SCHEDULE:-@daily}
     PROJECT_ROOT: /opt/airflow/jobs-feed-analytics
     PYTHONPATH: /opt/airflow/jobs-feed-analytics/src
     AIRFLOW_CONN_MY_POSTGRES: postgresql+psycopg2://airflow:airflow@postgres:5432/airflow

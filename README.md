@@ -89,6 +89,12 @@ docker compose up
 
 Then open the Airflow UI and trigger the `job_skill_demand_ingest` DAG to ingest and transform data through bronze → silver → gold.
 
+## Scheduled triggers
+
+The Airflow scheduler runs the DAG daily (`@daily`), which matches how often NAV's feed updates. DAGs are paused at creation — unpause in the Airflow UI before the first run.
+
+For one-off runs, use **Trigger DAG** in the Airflow UI.
+
 ## Tests
 
 ```bash

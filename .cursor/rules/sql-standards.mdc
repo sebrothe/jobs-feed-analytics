@@ -1,0 +1,31 @@
+---
+description: "SQL conventions: PostgreSQL, parameterization, schema layout"
+globs: ["src/job_skill_demand/sql/**/*.sql", "src/job_skill_demand/schema/**/*.sql"]
+alwaysApply: false
+---
+
+# SQL Standards
+
+## PostgreSQL Only
+
+Use PostgreSQL syntax: TIMESTAMPTZ, date_trunc, generate_series, EXTRACT, INTERVAL, etc. No ANSI-only or MySQL/SQLite-specific features.
+
+## Parameterization
+
+- Use SQLAlchemy bind params (`:schema`, `:table`) for dynamic values
+- Never concatenate user input or raw strings into SQL
+- Merge templates use `:schema.:table` placeholders (replaced by Python before execution)
+
+## Schema Layout
+
+- **DDL:** `schema/{bronze,silver,gold}/`
+- **Queries and merges:** `sql/`
+- **Naming:** snake_case for tables and columns
+
+## Comments
+
+Leading `--` block at top of file describing purpose (e.g. `select_entries_to_fetch.sql`, `merge_feed_entries_and_ad_content.sql`).
+
+## Merge Templates
+
+Use `INSERT ... ON CONFLICT` for upserts. Conflict keys must match table schema.

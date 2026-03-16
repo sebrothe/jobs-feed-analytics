@@ -11,7 +11,7 @@ from job_skill_demand.functions.transform import _create_dim_table_from_semistru
 logger = logging.getLogger(__name__)
 
 
-def extract_dimension_tables(con: Connection, df: pd.DataFrame) -> None:
+def _extract_dimension_tables(con: Connection, df: pd.DataFrame) -> None:
     """Extract and upsert silver dimension tables from semistructured feed data.
 
     Uses `_create_dim_table_from_semistructured` to unnest nested JSON columns into
@@ -59,7 +59,7 @@ def bronze_to_silver(con: Connection) -> None:
     1. Populate `silver.feed_entries` from `bronze.feed_entries_and_ad_content`
        by executing the stored SQL in `feed_entries.sql`.\n
     2. Read the bronze feed table for nested JSON columns, and call\n
-       `extract_dimension_tables` to unnest and upsert the silver\n
+       `_extract_dimension_tables` to unnest and upsert the silver\n
        dimension tables using temp tables and merge SQL templates.
     """
     schema_name = "bronze"
@@ -83,4 +83,4 @@ def bronze_to_silver(con: Connection) -> None:
 
     logger.info(f"Using {len(df)} latest ACTIVE entries for dimension tables.")
 
-    extract_dimension_tables(con=con, df=df)
+    _extract_dimension_tables(con=con, df=df)

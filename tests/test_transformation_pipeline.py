@@ -6,7 +6,7 @@ import pandas as pd
 import pytest
 
 from job_skill_demand.pipeline.transformation import (
-    extract_dimension_tables,
+    _extract_dimension_tables,
     bronze_to_silver,
 )
 
@@ -31,7 +31,7 @@ class TestExtractDimensionTables:
         )
 
         with pytest.raises(ValueError, match="Missing nested columns"):
-            extract_dimension_tables(con, df)
+            _extract_dimension_tables(con, df)
 
     @patch(
         "job_skill_demand.pipeline.transformation._create_dim_table_from_semistructured"
@@ -54,7 +54,7 @@ class TestExtractDimensionTables:
 
         mock_create_dim.return_value = pd.DataFrame({"dummy": [1]})
 
-        extract_dimension_tables(con, df)
+        _extract_dimension_tables(con, df)
 
         # Three nested columns -> three dimension tables
         assert mock_create_dim.call_count == 3
@@ -71,7 +71,7 @@ class TestBronzeToSilver:
         with pytest.raises(RuntimeError, match="No ingested entries found"):
             bronze_to_silver(con)
 
-    @patch("job_skill_demand.pipeline.transformation.extract_dimension_tables")
+    @patch("job_skill_demand.pipeline.transformation._extract_dimension_tables")
     @patch("job_skill_demand.pipeline.transformation._execute_stored_sql")
     @patch("job_skill_demand.pipeline.transformation.pd.read_sql_table")
     def test_bronze_to_silver_happy_path(
