@@ -37,7 +37,14 @@ def extract_dimension_tables(con: Connection, df: pd.DataFrame) -> None:
             nest=nest,
             keys=silver_keys,
         )
-        dim_df = dim_df.drop_duplicates(subset=dedup_keys, keep="first")
+
+        # Only drop duplicates on keys that actually exist in the
+        # dimension DataFrame to avoid KeyErrors in tests or when
+        # upstream JSON is missing some fields.
+        existing_keys = [k for k in dedup_keys if k in dim_df.columns]
+        if existing_keys:
+            dim_df = dim_df.drop_duplicates(subset=existing_keys, keep="first")
+
         _execute_sql_merge(
             con=con,
             sql_file_name=sql_file,
