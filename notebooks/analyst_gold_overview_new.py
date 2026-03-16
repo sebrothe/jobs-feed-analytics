@@ -18,6 +18,7 @@
 # **For:** Analysts. **Use:** High-level visualization of aggregated job market data. Monthly aggregation, last 12 months.
 
 # %%
+import logging
 import pandas as pd
 import requests
 from sqlalchemy import create_engine, text
@@ -162,8 +163,8 @@ try:
         with zipfile.ZipFile(io.BytesIO(r.content)) as z:
             name = next(n for n in z.namelist() if n.endswith(".geojson"))
             geojson = json.loads(z.read(name))["Fylke"]
-except Exception:
-    pass
+except requests.RequestException as e:
+    logging.getLogger(__name__).debug("Could not fetch GeoJSON from %s: %s", GEOJSON_ZIP_URL, e)
 if geojson is None and LOCAL_GEOJSON.exists():
     geojson = json.loads(LOCAL_GEOJSON.read_text())
     if "Fylke" in geojson:

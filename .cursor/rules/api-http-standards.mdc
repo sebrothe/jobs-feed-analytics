@@ -1,0 +1,46 @@
+---
+description: "API/HTTP best practices: timeouts, exception handling, status codes"
+globs: ["src/**/*.py", "notebooks/**/*.py"]
+alwaysApply: false
+---
+
+# API/HTTP Standards
+
+## Timeouts
+
+- Always set a timeout on HTTP requests. Requests has no default; requests can hang indefinitely.
+- Prefer `timeout=(connect_sec, read_sec)` over a single value for finer control.
+
+```python
+# BAD — no timeout
+response = requests.get(url)
+
+# BAD — single value (applies to both connect and read)
+response = requests.get(url, timeout=60)
+
+# GOOD
+response = requests.get(url, timeout=(5, 60))
+```
+
+## Exception Handling
+
+- Catch `requests.Timeout`, `requests.ConnectTimeout`, `requests.ReadTimeout`, and `requests.RequestException` explicitly.
+- Avoid bare `except Exception`.
+- Log timeout and request failures with URL and error details.
+
+```python
+# BAD
+except Exception as e:
+    logger.warning(e)
+
+# GOOD
+except requests.Timeout as e:
+    logger.warning("Request timed out for %s: %s", url, e)
+except requests.RequestException as e:
+    logger.warning("Request failed for %s: %s", url, e)
+```
+
+## Status Codes
+
+- Use `raise_for_status()` or explicit status-code checks for unexpected responses.
+- Handle expected codes (200, 304, 401) explicitly when retrying or caching.
