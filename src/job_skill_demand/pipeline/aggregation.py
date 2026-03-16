@@ -27,7 +27,8 @@ def aggregate_active_counts(con: Connection) -> None:
 
     Populates gold.active_counts_by_month and gold.active_counts_by_region_month
     with counts of postings that were active during each month (published before
-    end of month and not yet expired at start of month).
+    end of month and not yet expired at start of month). Also populates
+    gold.keyword_occurrences_by_month with keyword counts in job descriptions.
 
     Args:
         con: SQLAlchemy database connection with execute permissions.
@@ -37,6 +38,23 @@ def aggregate_active_counts(con: Connection) -> None:
     """
     _execute_stored_sql(con=con, sql_file_name="active_counts_by_month.sql")
     _execute_stored_sql(con=con, sql_file_name="active_counts_by_region_month.sql")
+    aggregate_keyword_occurrences(con=con)
+
+
+def aggregate_keyword_occurrences(con: Connection) -> None:
+    """Aggregate keyword occurrences in job descriptions by month (stock metrics).
+
+    Populates gold.keyword_occurrences_by_month with counts of active postings
+    that mention AI-related terms (AI, KI, Kunstig intelligens) or cloud
+    platforms (Databricks, Azure, AWS, GCP, Snowflake) in title or description.
+
+    Args:
+        con: SQLAlchemy database connection with execute permissions.
+
+    Returns:
+        None. Aggregation results written to gold.keyword_occurrences_by_month.
+    """
+    _execute_stored_sql(con=con, sql_file_name="keyword_occurrences_by_month.sql")
 
 
 def aggregate_daily_counts(con: Connection) -> None:
