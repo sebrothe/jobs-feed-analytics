@@ -10,8 +10,10 @@ def coverage(session):
     session.run(
         "pytest",
         "--cov=job_skill_demand",
+        "--cov-fail-under=80",
         "--cov-report=html",
         "--cov-report=term-missing",
+        "--cov-report=xml",
         "-v",
     )
 

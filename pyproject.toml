@@ -38,6 +38,16 @@ psycopg = "^3.3.3"
 nbformat = "^5.10.4"
 jupytext = "^1.16.0"
 
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = ["--strict-markers", "--tb=short"]
+markers = [
+    "unit: Unit tests",
+    "integration: Integration tests requiring database",
+    "api: Tests requiring API calls",
+    "slow: Slow running tests",
+]
+
 [build-system]
 requires = ["poetry-core>=2.0.0,<3.0.0"]
 build-backend = "poetry.core.masonry.api"

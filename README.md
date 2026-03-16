@@ -97,31 +97,37 @@ For one-off runs, use **Trigger DAG** in the Airflow UI.
 
 ## Tests
 
+Run tests via [nox](https://nox.thea.codes/) (recommended):
+
 ```bash
 poetry install --with dev
-pytest
+nox -s coverage
 ```
 
-Unit tests run by default; integration tests: `pytest -m integration`. Coverage is enforced (see `pytest.ini` and [tests/README.md](tests/README.md)).
+Unit tests run by default; integration tests: `nox -s coverage -- -m integration`. Coverage is enforced (see [tests/README.md](tests/README.md)).
 
 ## Nox sessions
 
-This project also provides [nox](https://nox.thea.codes/) sessions to run the test and lint suites consistently:
+This project provides nox sessions for tests and linting:
 
 ```bash
 poetry install --with dev
 nox
 ```
 
-By default, the configured sessions include:
+Sessions:
 
-- `tests`: run the pytest test suite (including markers and coverage rules defined in `pytest.ini`).
-- `lint`: run linters/formatters (e.g. Ruff/black/isort) over the `src/` and `tests/` packages.
+- `coverage`: pytest with coverage (80% enforced)
+- `black`: format code
+- `lint`: Ruff linting
+- `type_check`: mypy
 
-You can list and run sessions explicitly with:
+List and run sessions explicitly:
 
 ```bash
-nox -l           # list available sessions
-nox -s tests     # run only the test session
-nox -s lint      # run only the lint session
+nox -l              # list available sessions
+nox -s coverage     # run tests with coverage
+nox -s black        # format code
+nox -s lint         # run Ruff
+nox -s type_check   # run mypy
 ```
