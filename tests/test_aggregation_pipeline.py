@@ -3,10 +3,10 @@
 from unittest.mock import patch, MagicMock
 
 from job_skill_demand.pipeline.aggregation import (
+    _aggregate_keyword_occurrences,
     aggregate_active_counts,
     aggregate_by_region,
     aggregate_daily_counts,
-    aggregate_keyword_occurrences,
 )
 
 
@@ -48,7 +48,7 @@ def test_aggregate_active_counts_calls_execute_stored_sql(mock_execute):
 def test_aggregate_keyword_occurrences_calls_execute_stored_sql(mock_execute):
     con = MagicMock()
 
-    aggregate_keyword_occurrences(con)
+    _aggregate_keyword_occurrences(con)
 
     mock_execute.assert_called_once_with(
         con=con, sql_file_name="keyword_occurrences_by_month.sql"

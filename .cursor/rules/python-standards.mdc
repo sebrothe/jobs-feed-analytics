@@ -1,0 +1,132 @@
+---
+description: "Python standards: PEP 8, Zen of Python, type hints"
+globs: ["src/**/*.py", "tests/**/*.py", "noxfile.py"]
+alwaysApply: false
+---
+
+Format with Black, lint with Ruff. Run `nox -s black` and `nox -s lint` before committing.
+
+---
+
+# Python Development Standards
+
+This file contains Python-specific development standards following [PEP 20 - The Zen of Python](https://peps.python.org/pep-0020/) and [PEP 8 - Style Guide for Python Code](https://peps.python.org/pep-0008/).
+
+---
+
+## The Zen of Python (PEP 20)
+
+1. Beautiful is better than ugly.
+2. Explicit is better than implicit.
+3. Simple is better than complex.
+4. Complex is better than complicated.
+5. Flat is better than nested.
+6. Sparse is better than dense.
+7. Readability counts.
+8. Special cases aren't special enough to break the rules.
+9. Although practicality beats purity.
+10. Errors should never pass silently.
+11. Unless explicitly silenced.
+12. In the face of ambiguity, refuse the temptation to guess.
+13. There should be one-- and preferably only one --obvious way to do it.
+14. Although that way may not be obvious at first unless you're Dutch.
+15. Now is better than never.
+16. Although never is often better than *right* now.
+17. If the implementation is hard to explain, it's a bad idea.
+18. If the implementation is easy to explain, it may be a good idea.
+19. Namespaces are one honking great idea -- let's do more of those!
+
+---
+
+## PEP 8 Summary
+
+- **Indentation:** 4 spaces per level (never tabs)
+- **Imports:** Standard library → third-party → local, each group separated by blank line
+- **Naming:** `snake_case` for functions/variables, `PascalCase` for classes, `UPPER_CASE` for constants
+- **Whitespace:** One space around operators, after commas, but not inside parentheses/brackets
+
+Ruff and Black enforce line length, import order, and formatting. Consistency within the project matters more than blind adherence.
+
+---
+
+## Key Conventions
+
+### Meaningful Names
+
+Use descriptive variable and function names that clearly indicate purpose.
+
+❌ Bad: `def calc(x, y):`, `proc(d)`, single-letter vars (except `i` in short loops)
+✅ Good: `def calculate_area(length: float, width: float) -> float:`, `user_data`, `total_count`
+
+### Explicit Over Implicit
+
+Prefer explicit code. Use type hints (PEP 484). Avoid `*args`/`**kwargs` when specific params are clearer.
+
+❌ Bad: `def make_complex(*args): return dict(**locals())`, missing type hints
+✅ Good: `def make_complex(x: float, y: float) -> dict[str, float]: return {'x': x, 'y': y}`
+
+### Simple and Flat
+
+Break complex expressions into steps. Use early returns and guard clauses. Avoid 4+ levels of nesting.
+
+❌ Bad: Nested list comprehension 3+ levels, `if a: if b: if c: if d: ...`
+✅ Good: Intermediate variables; early returns; limit to 2-3 nesting levels
+
+### One Statement Per Line
+
+No semicolons. Break complex comparisons into named variables.
+
+### Use Built-ins and Standard Library
+
+Use `len()`, `sum()`, `max()`, `Counter`, `defaultdict`, `pathlib.Path`. Don't reimplement.
+
+### Iteration
+
+Prefer `for item in items` and `enumerate()` over `range(len())`. Use `zip()` for parallel iteration.
+
+### Truth Value Testing
+
+Use `if attr is None` (not `== None`), `if not seq` (not `len(seq) == 0`).
+
+### Dictionary Access
+
+Use `d.get(key, default)` for safe access. Use `in` operator to check existence.
+
+### Sets for Membership
+
+Use sets for repeated membership testing (O(1) vs O(n) for lists).
+
+### Context Managers
+
+Always use `with open()` and `with` for resources. Use `pathlib.Path` for file operations.
+
+### Exception Handling
+
+Never use bare `except:`. Catch specific exceptions. Log or propagate errors. Don't swallow silently.
+
+### Type Hints
+
+Use type hints for params and return (PEP 484). Use `|` for union (3.10+). Run mypy (`nox -s type_check`).
+
+### Mutable Defaults
+
+Never use `def f(items=[])`. Use `def f(items=None): items = items or []`.
+
+### Docstrings
+
+Public functions, classes, and modules must have docstrings (PEP 257). Include Args and Returns.
+
+### Single Underscore for Internal
+
+Use `_name` for internal/private by convention. Avoid `__` name mangling unless needed.
+
+---
+
+## Summary
+
+- **Naming:** Descriptive, snake_case, PascalCase for classes
+- **Style:** Explicit over implicit, simple over complex, flat over nested
+- **Built-ins:** Use standard library; don't reimplement
+- **Type hints:** On all public APIs; run mypy
+- **Errors:** Catch specific exceptions; never pass silently
+- **Tools:** Black (format), Ruff (lint), pytest (test), mypy (types)

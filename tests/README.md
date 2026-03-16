@@ -9,7 +9,7 @@ This directory contains comprehensive unit tests for the `jobs-feed-analytics` p
 - `test_api.py` - Tests for API client functions
 - `test_database.py` - Tests for database functions
 - `test_feed_ingestion.py` - Tests for feed ingestion pipeline functions
-- `test_transformation_pipeline.py` - Tests for bronze→silver transformation (filter_bronze_table, extract_dimension_tables, bronze_to_silver)
+- `test_transformation_pipeline.py` - Tests for bronze→silver transformation (_extract_dimension_tables, bronze_to_silver)
 - `conftest.py` - Shared fixtures and configuration
 
 By default, `pytest` runs unit tests. Integration tests are opt-in: `pytest -m integration`.

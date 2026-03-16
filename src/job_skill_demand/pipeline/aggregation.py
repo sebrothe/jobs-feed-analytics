@@ -38,10 +38,10 @@ def aggregate_active_counts(con: Connection) -> None:
     """
     _execute_stored_sql(con=con, sql_file_name="active_counts_by_month.sql")
     _execute_stored_sql(con=con, sql_file_name="active_counts_by_region_month.sql")
-    aggregate_keyword_occurrences(con=con)
+    _aggregate_keyword_occurrences(con=con)
 
 
-def aggregate_keyword_occurrences(con: Connection) -> None:
+def _aggregate_keyword_occurrences(con: Connection) -> None:
     """Aggregate keyword occurrences in job descriptions by month (stock metrics).
 
     Populates gold.keyword_occurrences_by_month with counts of active postings

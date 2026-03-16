@@ -1,0 +1,29 @@
+---
+description: "Project-specific conventions: tooling, public API, underscore prefix"
+globs: ["src/**/*.py", "dags/**/*.py", "noxfile.py"]
+alwaysApply: false
+---
+
+# Project Conventions
+
+## Tooling
+
+Run these commands before committing:
+
+- `nox -s black` — format code
+- `nox -s lint` — Ruff linting
+- `nox -s type_check` — mypy
+- `nox -s coverage` — pytest with coverage
+
+Pre-commit runs Black and Ruff on `src/`, `tests/`, `noxfile.py`.
+
+## Public vs Internal API
+
+- **No underscore** — Public entry points: functions called by the DAG (`dags/jobs_feed_dag.py`) or notebooks
+- **Leading underscore** (`_name`) — Internal helpers used only within the project
+
+The DAG imports only public pipeline functions (e.g. `bootstrap_database`, `ingest_feed_pages`, `aggregate_by_region`). Pipeline modules may import underscore-prefixed utilities from `job_skill_demand.functions` and `job_skill_demand.utils`.
+
+## Verification
+
+Before claiming "tests pass" or "builds", run the command or say "verification pending."

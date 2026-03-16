@@ -57,11 +57,11 @@ df_daily.head(10)
 # %%
 fig = go.Figure()
 fig.add_trace(
-    go.Scatter(x=df_daily["published"], y=df_daily["job_postings"], 
+    go.Scatter(x=df_daily["published"], y=df_daily["job_postings"],
     name="Job postings", line=dict(color="#3498db"), yaxis="y")
 )
 fig.add_trace(
-    go.Scatter(x=df_daily["published"], y=df_daily["vacancies"], 
+    go.Scatter(x=df_daily["published"], y=df_daily["vacancies"],
     name="Vacancies", line=dict(color="#e74c3c"), yaxis="y2")
 )
 fig.update_layout(
