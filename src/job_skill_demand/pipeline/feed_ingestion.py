@@ -3,6 +3,7 @@ from datetime import datetime
 from urllib.parse import urljoin
 
 import pandas as pd
+import requests
 from sqlalchemy import text
 from sqlalchemy.engine import Connection
 from sqlalchemy.exc import SQLAlchemyError
@@ -361,8 +362,12 @@ def ingest_feed_entries(
                 url=entry_url,
                 timeout=timeout,
             )
-        except Exception as e:
-            logger.warning(e)
+        except requests.Timeout as e:
+            logger.warning("Request timed out for %s: %s", entry_url, e)
+            n_entries_errors += 1
+            continue
+        except requests.RequestException as e:
+            logger.warning("Request failed for %s: %s", entry_url, e)
             n_entries_errors += 1
             continue
 

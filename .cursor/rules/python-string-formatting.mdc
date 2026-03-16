@@ -1,0 +1,24 @@
+---
+description: "String formatting: prefer %-style; logging uses separate args"
+globs: ["src/**/*.py", "tests/**/*.py", "notebooks/**/*.py"]
+alwaysApply: false
+---
+
+# String Formatting
+
+- Prefer `%`-style string formatting over f-strings and `str.format()`.
+- For logging: use the parameter form `logger.warning("msg %s", arg)` — args passed as separate parameters defers formatting until the log is emitted.
+
+```python
+# GOOD — %-style
+msg = "Could not fetch from %s: %s" % (url, e)
+
+# BAD — f-string
+msg = f"Could not fetch from {url}: {e}"
+
+# GOOD — logging with separate args (deferred formatting)
+logger.warning("Request failed for %s: %s", entry_url, e)
+
+# BAD — inline % in logging (evaluated eagerly)
+logger.warning("Request failed for %s: %s" % (entry_url, e))
+```

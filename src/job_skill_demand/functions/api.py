@@ -13,12 +13,23 @@ TOKEN_URL = os.getenv(
     key="TOKEN_URL", default="https://pam-stilling-feed.nav.no/api/publicToken"
 )
 
+DEFAULT_TIMEOUT: tuple[int, int] = (5, 60)
 
-def _fetch_api_token() -> str:
+
+def _normalize_timeout(timeout: int | tuple[int, int]) -> tuple[int, int]:
+    """Convert int to (int, int) for backward compatibility."""
+    return (timeout, timeout) if isinstance(timeout, int) else timeout
+
+
+def _fetch_api_token(timeout: int | tuple[int, int] = DEFAULT_TIMEOUT) -> str:
     """Fetch a new API token from the token endpoint.
 
     Makes a request to the token URL and extracts the token from the last line
     of the response.
+
+    Args:
+        timeout: Request timeout in seconds, or (connect, read) tuple.
+            Defaults to (5, 60).
 
     Returns:
         str: The API authentication token.
@@ -28,7 +39,7 @@ def _fetch_api_token() -> str:
         requests.exceptions.RequestException: If the HTTP request fails.
     """
     token_url = TOKEN_URL
-    response = requests.get(url=token_url, timeout=60)
+    response = requests.get(url=token_url, timeout=_normalize_timeout(timeout))
     response.raise_for_status()
     lines = response.text.strip().splitlines()
     if not lines:
@@ -110,7 +121,7 @@ def _fetch_feed_url(
     url: str,
     last_modified: datetime | None = None,
     etag: str | None = None,
-    timeout: int = 60,
+    timeout: int | tuple[int, int] = DEFAULT_TIMEOUT,
 ) -> requests.Response:
     """Fetch content from a feed URL with conditional request support.
 
@@ -122,7 +133,8 @@ def _fetch_feed_url(
         last_modified: Optional last-modified timestamp for conditional
             requests. Defaults to None.
         etag: Optional entity tag for conditional requests. Defaults to None.
-        timeout: Request timeout in seconds. Defaults to 60.
+        timeout: Request timeout in seconds, or (connect, read) tuple.
+            Defaults to (5, 60).
 
     Returns:
         requests.Response: The HTTP response object (status codes 200 or 304).
@@ -131,6 +143,7 @@ def _fetch_feed_url(
         requests.exceptions.HTTPError: If status code is not 200 or 304 after
         retries.
     """
+    normalized_timeout = _normalize_timeout(timeout)
     response = requests.get(
         url=url,
         headers=_construct_auth_headers(
@@ -138,7 +151,7 @@ def _fetch_feed_url(
             last_modified=last_modified,
             etag=etag,
         ),
-        timeout=timeout,
+        timeout=normalized_timeout,
     )
     if response.status_code == 401:
         response = requests.get(
@@ -148,7 +161,7 @@ def _fetch_feed_url(
                 last_modified=last_modified,
                 etag=etag,
             ),
-            timeout=timeout,
+            timeout=normalized_timeout,
         )
     if response.status_code not in [200, 304]:
         response.raise_for_status()
