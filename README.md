@@ -23,6 +23,7 @@ Pipeline that ingests the [NAV PAM Stilling](https://arbeidsplassen.nav.no) job 
 - **Gold**: Aggregations for analytics and dashboards:
   - **Flow metrics** (by published date): `gold.aggregated_counts`, `gold.counts_by_region` — job postings and positions *published* during each day/month.
   - **Stock metrics** (active at month x): `gold.active_counts_by_month`, `gold.active_counts_by_region_month` — postings and vacant positions that were *live/open* during each month (published before end of month, not yet expired at start of month).
+  - **Keyword analytics**: `gold.keyword_occurrences_by_month` — counts of active postings mentioning AI-related terms (AI, KI, Kunstig intelligens) or cloud platforms (Databricks, Azure, AWS, GCP, Snowflake) in title or description, by month.
 
 Idempotent merges (SQL `ON CONFLICT ... DO UPDATE`), resume from latest metadata (watermark), and conditional GET for unchanged feed.
 
@@ -68,6 +69,7 @@ Notebooks live in `notebooks/` and follow a naming convention: `{audience}_{topi
 3. Regional distribution (published) and regional active postings (latest month)
 4. Norway map by fylke
 5. Summary statistics (flow and stock metrics)
+6. Keyword trends in job descriptions (AI, cloud platforms) — stock metrics over time
 
 **Prerequisites:** Run the stack (Docker Compose) and ingest data via the DAG before using notebooks. Notebooks connect to Postgres at `localhost:55432` by default.
 
