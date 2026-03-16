@@ -124,19 +124,11 @@ The 30-second window was chosen after inspecting the distribution of differences
 
 ## AI-Assisted Development
 
-This project was developed with **AI coding agents** (Cursor) as part of the engineering workflow. The division of work:
+This project was developed with AI coding agents (Cursor) as part of the engineering workflow. Project conventions (.cursor/rules, AGENTS.md) guide agents toward idiomatic, maintainable code.
 
-| Area | Agent role | Engineer role |
-|------|-------------|---------------|
-| **Architecture and design** | Prototype alternatives, run diagnostic queries | Evaluate trade-offs (e.g., flow vs stock metrics, 30-second timestamp tolerance) |
-| **SQL transformations** | Draft merge statements and window functions | Review logic, refine edge cases |
-| **Test scaffolding** | Generate fixtures and mock setups | Define what to test |
-| **Refactoring** | Handle mechanical renames and wiring | Define interface boundaries |
-| **Documentation** | Draft from code context | Edit for accuracy and tone |
+AI agents don't replace engineering judgment — they extend what a single engineer can deliver. Architecture, data modeling, and quality standards still require human oversight; agents make it possible to implement them faster and explore more alternatives.
 
-Project conventions (`.cursor/rules`, AGENTS.md) guide agents toward idiomatic, maintainable code. Architecture decisions, data modeling choices, and quality standards remain human-driven; agents accelerate implementation and exploration.
-
-**Future direction**: Agentic workflows fit data platforms well — e.g., auto-generating schema migrations from data drift, suggesting pipeline optimizations from execution logs, or triggering alerts when anomaly detection flags unusual patterns. This project’s clear layering and test coverage make it a strong candidate for such extensions.
+This project is an example of that workflow in practice.
 
 ---
 
