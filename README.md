@@ -1,6 +1,6 @@
 # Job Skill Demand — Analytics Data Platform
 
-[![Tests](https://github.com/srothe/jobs-feed-analytics/actions/workflows/tests.yml/badge.svg)](https://github.com/srothe/jobs-feed-analytics/actions/workflows/tests.yml)
+[![Tests](https://github.com/sebrothe/jobs-feed-analytics/actions/workflows/tests.yml/badge.svg)](https://github.com/sebrothe/jobs-feed-analytics/actions/workflows/tests.yml)
 ![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-3776AB?logo=python&logoColor=white)
 ![Airflow 3.1](https://img.shields.io/badge/Airflow-3.1-017CEE?logo=apacheairflow&logoColor=white)
 ![PostgreSQL 16](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)
