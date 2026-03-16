@@ -10,7 +10,11 @@ from job_skill_demand.pipeline.feed_ingestion import (
     ingest_feed_entries,
 )
 from job_skill_demand.pipeline.transformation import bronze_to_silver
-from job_skill_demand.pipeline.aggregation import aggregate_by_region
+from job_skill_demand.pipeline.aggregation import (
+    aggregate_active_counts,
+    aggregate_by_region,
+    aggregate_daily_counts,
+)
 
 def get_engine():
     hook = PostgresHook(postgres_conn_id="my_postgres")
@@ -62,7 +66,9 @@ def process_silver_tables() -> None:
 def process_gold_tables() -> None:
     engine = get_engine()
     with engine.begin() as con:
+        aggregate_daily_counts(con=con)
         aggregate_by_region(con=con)
+        aggregate_active_counts(con=con)
 
 
 with DAG(

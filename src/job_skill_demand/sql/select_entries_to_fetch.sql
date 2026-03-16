@@ -41,4 +41,3 @@ LEFT JOIN bronze.feed_entries_and_ad_content fe
        )
    ) < 30
 WHERE fe.uuid IS NULL;
-

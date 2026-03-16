@@ -26,4 +26,3 @@ ON CONFLICT (uuid) DO UPDATE SET
     postal_code = EXCLUDED.postal_code,
     county = EXCLUDED.county,
     municipal = EXCLUDED.municipal;
-

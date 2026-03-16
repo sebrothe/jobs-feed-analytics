@@ -21,4 +21,3 @@ ON CONFLICT (uuid, category_type) DO UPDATE SET
     name = EXCLUDED.name,
     description = EXCLUDED.description,
     score = EXCLUDED.score;
-

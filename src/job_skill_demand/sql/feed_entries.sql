@@ -34,7 +34,7 @@ INSERT INTO silver.feed_entries (
     positioncount,
     sector
 )
-SELECT 
+SELECT
     uuid,
     sist_endret,
     status,
