@@ -330,4 +330,81 @@ with engine.connect() as con:
 display(summary_flow.T)
 display(summary_active.T)
 
+# %% [markdown]
+# ## 5. Keyword Trends in Job Descriptions (last 12 months)
+#
+# Active job postings that mention keywords in title or description. Stock metrics: postings *live* during each month.
+
+# %%
+with engine.connect() as con:
+    df_keywords = pd.read_sql_query(
+        text("""
+            SELECT month, keyword, active_job_postings, active_vacant_positions
+            FROM gold.keyword_occurrences_by_month
+            WHERE month >= CURRENT_DATE - INTERVAL '12 months'
+            ORDER BY month, keyword
+        """),
+        con,
+    )
+
+df_keywords["month"] = pd.to_datetime(df_keywords["month"])
+df_keywords.head(20)
+
+# %%
+# Latest month: keyword counts comparison
+latest_month = df_keywords["month"].max()
+df_keywords[df_keywords["month"] == latest_month].sort_values(
+    "active_job_postings", ascending=False
+)
+
+# %%
+# Cloud platforms time series
+cloud_keywords = ["Databricks", "Azure", "AWS", "GCP", "Snowflake"]
+df_cloud = df_keywords[df_keywords["keyword"].isin(cloud_keywords)]
+
+fig_cloud = go.Figure()
+for kw in df_cloud["keyword"].unique():
+    sub = df_cloud[df_cloud["keyword"] == kw]
+    fig_cloud.add_trace(
+        go.Scatter(
+            x=sub["month"],
+            y=sub["active_job_postings"],
+            name=kw,
+            mode="lines+markers",
+        )
+    )
+fig_cloud.update_layout(
+    title="Cloud platforms in job descriptions (last 12 months)",
+    xaxis_title="Month",
+    yaxis_title="Active job postings",
+    height=400,
+    legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
+)
+fig_cloud.show()
+
+# %%
+# Skills (including AI) time series
+skill_keywords = ["AI", "dbt", "SQL", "Python", "ETL", "ELT"]
+df_skills = df_keywords[df_keywords["keyword"].isin(skill_keywords)]
+
+fig_skills = go.Figure()
+for kw in df_skills["keyword"].unique():
+    sub = df_skills[df_skills["keyword"] == kw]
+    fig_skills.add_trace(
+        go.Scatter(
+            x=sub["month"],
+            y=sub["active_job_postings"],
+            name=kw,
+            mode="lines+markers",
+        )
+    )
+fig_skills.update_layout(
+    title="Skills in job descriptions (last 12 months)",
+    xaxis_title="Month",
+    yaxis_title="Active job postings",
+    height=400,
+    legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
+)
+fig_skills.show()
+
 # %%

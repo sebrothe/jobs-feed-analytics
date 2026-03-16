@@ -69,7 +69,7 @@ Notebooks live in `notebooks/` as Python scripts (`.py`) for version control, us
 3. Regional distribution (published) and regional active postings (latest month)
 4. Norway map by fylke
 5. Summary statistics (flow and stock metrics)
-6. Keyword trends in job descriptions (AI, cloud platforms) — stock metrics over time
+6. Keyword trends in job descriptions — cloud platforms and skills (incl. AI) time series, stock metrics
 
 **Workflow:** Edit the `.py` files directly. To run as notebooks:
 
