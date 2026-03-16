@@ -105,25 +105,17 @@ def test_crawl_feed_pages_with_pagination(mock_merge, mock_fetch):
 class TestIngestFeedEntriesIntegration:
     """Integration tests for feed entries ingestion."""
 
-    @patch("job_skill_demand.pipeline.feed_ingestion.list_active_entry_urls")
-    @patch("job_skill_demand.pipeline.feed_ingestion.filter_entries_to_fetch")
+    @patch("job_skill_demand.pipeline.feed_ingestion.list_entries_to_fetch_from_db")
     @patch("job_skill_demand.pipeline.feed_ingestion._fetch_feed_url")
     @patch("job_skill_demand.pipeline.feed_ingestion._flush_data")
     def test_ingest_feed_entries_basic_flow(
-        self, mock_flush, mock_fetch, mock_filter, mock_list_urls
+        self, mock_flush, mock_fetch, mock_list_entries
     ):
-        mock_list_urls.return_value = [
+        mock_list_entries.return_value = [
             {
                 "url": "/api/entry/1",
-                "entry_uuid": "uuid1",
-                "entry_sist_endret": "2026-03-06",
-            }
-        ]
-        mock_filter.return_value = [
-            {
-                "url": "/api/entry/1",
-                "entry_uuid": "uuid1",
-                "entry_sist_endret": "2026-03-06",
+                "uuid": "uuid1",
+                "sist_endret": "2026-03-06",
             }
         ]
 
@@ -156,15 +148,13 @@ class TestIngestFeedEntriesIntegration:
         assert flushed_data[0]["date"] == "Fri, 06 Mar 2026 10:45:10 GMT"
         assert "contactList" not in flushed_data[0]["ad_content"]
 
-    @patch("job_skill_demand.pipeline.feed_ingestion.list_active_entry_urls")
-    @patch("job_skill_demand.pipeline.feed_ingestion.filter_entries_to_fetch")
+    @patch("job_skill_demand.pipeline.feed_ingestion.list_entries_to_fetch_from_db")
     @patch("job_skill_demand.pipeline.feed_ingestion._fetch_feed_url")
     @patch("job_skill_demand.pipeline.feed_ingestion._flush_data")
     def test_ingest_feed_entries_skips_non_active(
-        self, mock_flush, mock_fetch, mock_filter, mock_list_urls
+        self, mock_flush, mock_fetch, mock_list_entries
     ):
-        mock_list_urls.return_value = [{"url": "/api/entry/1"}]
-        mock_filter.return_value = [{"url": "/api/entry/1"}]
+        mock_list_entries.return_value = [{"url": "/api/entry/1"}]
 
         mock_response = MagicMock()
         mock_response.json.return_value = {

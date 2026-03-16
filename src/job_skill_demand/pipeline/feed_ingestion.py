@@ -278,45 +278,15 @@ def ingest_feed_pages(
 
 
 ########################### FEED ENTRIES ############################
-def _get_already_ingested_entries(con: Connection) -> set[tuple]:
-    """Return set of (uuid, sist_endret) tuples already in the database.
-
-    Queries the feed_entries_and_ad_content table to get all previously
-    ingested entries (uuid, last-modified pairs). Allows skipping
-    duplicate fetches when the entry hasn't been updated on the API.
-
-    Args:
-        con: SQLAlchemy database connection.
-
-    Returns:
-        set[tuple]: Set of (uuid, sist_endret) tuples for all
-            ingested entries. Returns empty set if query fails.
-    """
-    try:
-        df = pd.read_sql_query(
-            sql="""
-                SELECT uuid, sist_endret
-                FROM bronze.feed_entries_and_ad_content
-            """,
-            con=con,
-        )
-        already_ingested = set(
-            zip(df["uuid"].astype(str), pd.to_datetime(df["sist_endret"]))
-        )
-        logger.info(f"Already ingested {len(already_ingested)} unique entries")
-        return already_ingested
-    except Exception as e:
-        logger.warning(f"Could not read already-ingested entries: {e}. Will fetch all.")
-        return set()
-
-
-def list_active_entry_urls(
+def list_entries_to_fetch_from_db(
     con: Connection,
 ) -> list[dict]:
-    """Return list of dicts with for active entries.
+    """Return active entries that are not yet ingested at current sist_endret.
 
-    Queries the feed_pages_and_items table to find all active feed entries
-    (status='ACTIVE'), returning the most recent version of each entry UUID.
+    Uses SQL to select the latest ACTIVE entry per UUID from
+    bronze.feed_pages_and_items and left joins against
+    bronze.feed_entries_and_ad_content on (uuid, sist_endret),
+    returning only those rows with no existing match.
 
     Args:
         con: SQLAlchemy database connection.
@@ -326,61 +296,17 @@ def list_active_entry_urls(
             - url: Relative URL path to the feed entry
             - uuid: UUID of the entry
             - sist_endret: Last-modified timestamp
-
-    Raises:
-        RuntimeError: If no active entry URLs are found.
     """
     df = pd.read_sql_query(
-        sql=text(_read_sql("select_active_entry_metadata.sql")), con=con
+        sql=text(_read_sql("select_entries_to_fetch.sql")),
+        con=con,
     )
     if df.empty:
-        raise RuntimeError("No active entry urls found in database.")
+        logger.info("No new or updated entries to fetch from database.")
+        return []
     entries = df.to_dict(orient="records")
-    logger.info(f"Found {len(entries)} active entry URLs")
+    logger.info(f"Found {len(entries)} entries to fetch from database")
     return entries
-
-
-def filter_entries_to_fetch(
-    con: Connection,
-    active_entry_metadata: list[dict],
-) -> list[dict]:
-    """Filter active entries to only those that need fetching (new or updated).
-
-    Skips entries that have already been ingested with the same sist_endret
-    timestamp. Reduces API calls by only fetching new or modified entries.
-
-    Args:
-        con: SQLAlchemy database connection.
-        active_entry_metadata: List of entry metadata dicts from
-            list_active_entry_urls().
-
-    Returns:
-        list[dict]: Filtered subset of active_entry_metadata containing only
-            entries that need to be fetched (new or with updated timestamps).
-
-    Raises:
-        Exception: If database query for already-ingested entries fails.
-    """
-    already_ingested = _get_already_ingested_entries(con)
-
-    entries_to_fetch = []
-    duplicates_skipped = 0
-
-    for entry in active_entry_metadata:
-        entry_key = (
-            str(entry["uuid"]),
-            pd.to_datetime(entry["sist_endret"]),
-        )
-        if entry_key not in already_ingested:
-            entries_to_fetch.append(entry)
-        else:
-            duplicates_skipped += 1
-
-    logger.info(
-        f"Skipping {duplicates_skipped} already-ingested entries, "
-        f"fetching {len(entries_to_fetch)} new/updated entries"
-    )
-    return entries_to_fetch
 
 
 def ingest_feed_entries(
@@ -402,15 +328,14 @@ def ingest_feed_entries(
         timeout: Request timeout in seconds for each API call.
             Defaults to 60.
     """
-    active_entry_metadata = list_active_entry_urls(con)
-    entries_to_fetch = filter_entries_to_fetch(con, active_entry_metadata)
+    entries_to_fetch = list_entries_to_fetch_from_db(con)
+    total_entries_to_fetch = len(entries_to_fetch)
 
     n_entries_skipped = 0
     n_entries_ingested = 0
     n_entries_errors = 0
 
     entries_all = []
-    total_entries = len(entries_to_fetch)
 
     def _flush_entries(con, data):
         _flush_data(
@@ -421,7 +346,7 @@ def ingest_feed_entries(
             table_name="feed_entries_and_ad_content",
         )
 
-    logger.info(f"Feed pages contain {total_entries} active feed entries.")
+    logger.info(f"Feed entries to process: {total_entries_to_fetch} entries selected for fetching")
 
     for entry_meta in entries_to_fetch:
         entry_url = urljoin(API_BASE_URL, entry_meta["url"])

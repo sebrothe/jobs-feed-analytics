@@ -24,6 +24,24 @@ Pipeline that ingests the [NAV PAM Stilling](https://arbeidsplassen.nav.no) job 
 
 Idempotent merges (SQL `ON CONFLICT ... DO UPDATE`), resume from latest metadata (watermark), and conditional GET for unchanged feed.
 
+## sist_endret matching between feed pages and entries
+The NAV feed exposes timestamps for when an entry was last changed both on the page level and on the entry detail level:
+- Page level: _feed_entry_sist_endret in bronze.feed_pages_and_items
+- Entry level: sist_endret in bronze.feed_entries_and_ad_content
+
+Empirically these two timestamps differ by a small, systemic delay (typically around 10–15 seconds) due to how the feed pages and the entry endpoint are updated and propagated.
+
+To avoid redundant HTTP calls while never missing true content changes, the pipeline uses a tolerant matching strategy when deciding which entries still need to be fetched:
+
+- src/job_skill_demand/sql/select_entries_to_fetch.sql selects the latest ACTIVE entry per UUID from bronze.feed_pages_and_items.
+- It then left joins to bronze.feed_entries_and_ad_content on uuid and a small time window on sist_endret. Entries are treated as already ingested if there exists a row where:
+```sql
+ABS(EXTRACT(EPOCH FROM (fe.sist_endret - lae.sist_endret))) < 30
+```
+- Only entries with no such near-match are fetched again from the entry API.
+
+This 30‑second window was chosen after inspecting the distribution of differences between the page and entry timestamps using src/job_skill_demand/sql/diagnostic_compare_sist_endret.sql in the development notebook. The window comfortably covers the observed systemic skew while being small relative to real content edits (which occur on the order of minutes or more). Historical precision is preserved: the bronze table and the ON CONFLICT (uuid, sist_endret) keys still use exact timestamps.
+
 ## Stack
 
 - **Python** (3.12+, Poetry), **Postgres**, **Airflow**, **Docker**

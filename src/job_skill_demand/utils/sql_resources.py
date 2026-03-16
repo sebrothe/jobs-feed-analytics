@@ -8,7 +8,7 @@ def _read_sql(name: str) -> str:
     This allows SQL files to be packaged with the Python package.
 
     Args:
-        name: Name of the SQL file (e.g., 'select_active_urls.sql').
+        name: Name of the SQL file (e.g., 'select_entries_to_fetch.sql').
 
     Returns:
         str: Contents of the SQL file.
