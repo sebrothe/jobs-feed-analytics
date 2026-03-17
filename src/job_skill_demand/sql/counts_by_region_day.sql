@@ -6,7 +6,8 @@ WITH joined_table AS (
         r.county,
         l.positioncount,
         CAST(l.published AS DATE) AS published,
-        l.expires
+        l.expires,
+        l.when_inactive
     FROM silver.feed_entries AS l
     INNER JOIN silver.work_locations AS r
         ON l.uuid = r.uuid
@@ -42,7 +43,10 @@ stock_per_day_region AS (
     INNER JOIN joined_table jt
         ON jt.published IS NOT NULL
        AND jt.published <= ds.day
-       AND (jt.expires IS NULL OR CAST(jt.expires AS DATE) >= ds.day)
+       AND (
+           COALESCE(jt.when_inactive, jt.expires) IS NULL
+           OR CAST(COALESCE(jt.when_inactive, jt.expires) AS DATE) >= ds.day
+       )
     GROUP BY ds.day, jt.county
 ),
 all_day_county AS (

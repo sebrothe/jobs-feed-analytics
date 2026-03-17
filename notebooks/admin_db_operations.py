@@ -8,7 +8,7 @@
 #       format_version: '1.3'
 #       jupytext_version: 1.19.1
 #   kernelspec:
-#     display_name: Python 3
+#     display_name: .venv
 #     language: python
 #     name: python3
 # ---
@@ -62,15 +62,13 @@ with engine.connect() as con:
 
 # %%
 gold_tables = [
-    "gold.counts_by_day",
-    "gold.counts_by_region_day",
-    "gold.keyword_occurrences_by_day",
-    # Legacy
+    "gold.counts_by_region",
+    "gold.aggregated_counts_by_region",
     "gold.aggregated_counts",
     "gold.active_counts_by_day",
-    "gold.counts_by_region",
     "gold.active_counts_by_region_day",
-    "gold.aggregated_counts_by_region",
+    "gold.keyword_occurrences_by_day",
+    # Legacy (dropped when migrating from monthly to daily active counts)
     "gold.active_counts_by_month",
     "gold.active_counts_by_region_month",
     "gold.keyword_occurrences_by_month",

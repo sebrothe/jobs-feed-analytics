@@ -336,11 +336,12 @@ def ingest_feed_entries(
     entries_to_fetch = list_entries_to_fetch_from_db(con)
     total_entries_to_fetch = len(entries_to_fetch)
 
-    n_entries_skipped = 0
+    n_entries_inactive = 0
     n_entries_ingested = 0
     n_entries_errors = 0
 
     entries_all = []
+    inactive_entries = []
 
     def _flush_entries(con, data):
         _flush_data(
@@ -375,7 +376,17 @@ def ingest_feed_entries(
         response_json["date"] = response.headers.get("date")
 
         if response_json.get("status") != "ACTIVE":
-            n_entries_skipped += 1
+            n_entries_inactive += 1
+            uuid_val = response_json.get("uuid") or entry_meta.get("uuid")
+            sist_endret_val = (
+                response_json.get("sist_endret")
+                or response_json.get("sistEndret")
+                or entry_meta.get("sist_endret")
+            )
+            if uuid_val and sist_endret_val:
+                inactive_entries.append(
+                    {"uuid": uuid_val, "sist_endret": sist_endret_val}
+                )
             continue
 
         if "ad_content" in response_json:
@@ -394,10 +405,18 @@ def ingest_feed_entries(
         if len(entries_all) > 0:
             _flush_entries(con, entries_all)
 
+        if inactive_entries:
+            df_inactive = pd.DataFrame(inactive_entries)
+            df_inactive = df_inactive.drop_duplicates(subset=["uuid"], keep="first")
+            _execute_sql_merge(
+                con=con,
+                sql_file_name="merge_inactive_events_from_temp.sql",
+                df=df_inactive,
+                temp_table_name="inactive_events_temp",
+            )
+
     logger.info(
-        f"""In total:
-        {n_entries_ingested} new feed entries ingested,
-        {n_entries_skipped} feed entries skipped
-        {n_entries_errors} errors on request
-    """
+        f"In total: {n_entries_ingested} feed entries ingested, "
+        f"{n_entries_inactive} feed entries found inactive on fetch, "
+        f"{n_entries_errors} errors on request"
     )

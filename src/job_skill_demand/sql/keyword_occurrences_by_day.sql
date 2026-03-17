@@ -33,7 +33,10 @@ active_entries AS (
     INNER JOIN silver.feed_entries fe
         ON fe.published IS NOT NULL
        AND CAST(fe.published AS DATE) <= ds.day
-       AND (fe.expires IS NULL OR CAST(fe.expires AS DATE) >= ds.day)
+       AND (
+           COALESCE(fe.when_inactive, fe.expires) IS NULL
+           OR CAST(COALESCE(fe.when_inactive, fe.expires) AS DATE) >= ds.day
+       )
 ),
 flow_keyword AS (
     SELECT day, 'AI'::TEXT AS keyword, COUNT(DISTINCT uuid) AS total_job_postings, COALESCE(SUM(positioncount), 0)::INTEGER AS total_positions

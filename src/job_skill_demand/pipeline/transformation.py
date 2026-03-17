@@ -65,6 +65,9 @@ def bronze_to_silver(con: Connection) -> None:
     schema_name = "bronze"
     table_name = "feed_entries_and_ad_content"
 
+    _execute_stored_sql(
+        con=con, sql_file_name="populate_feed_entry_inactive_events.sql"
+    )
     _execute_stored_sql(con=con, sql_file_name="feed_entries.sql")
 
     df = pd.read_sql_table(table_name, con=con, schema=schema_name)

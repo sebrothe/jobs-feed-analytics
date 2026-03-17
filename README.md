@@ -84,13 +84,13 @@ NAV PAM Stilling API
 
 ### Bronze Layer
 
-Full history — all feed pages and entry versions (active and inactive). Raw data preserved for auditability and reprocessing.
+Full history — all feed pages and entry versions (active and inactive). Raw data preserved for auditability and reprocessing. `bronze.feed_entry_inactive_events` records when we first observed a posting as INACTIVE in the feed (uuid, sist_endret).
 
 ### Silver Layer
 
 One row per entry = *as-it-was when last ACTIVE* (latest version per entry when it had `status=ACTIVE`). Downstream gets only active-entry data. Dimension tables derived from nested JSON:
 
-- `silver.feed_entries`: flat fact table for active job postings
+- `silver.feed_entries`: flat fact table for active job postings; `when_inactive` (from bronze) overrides `expires` for stock logic when set
 - `silver.work_locations`: un-nested `ad_content_work_locations` (one row per location per posting)
 - `silver.occupations`: un-nested `ad_content_occupation_categories`
 - `silver.categories`: un-nested `ad_content_category_list` (ESCO/JANZZ/STYRK taxonomies)
@@ -113,7 +113,7 @@ Transformations are split between SQL and Python:
 
 | Layer | SQL | Python (pipeline) |
 |-------|-----|-------------------|
-| Bronze → Silver | `feed_entries.sql` (fact), merge SQL for dimension upserts | Semistructured JSON unnesting (`_create_dim_table_from_semistructured`), ACTIVE filtering, deduplication, column normalization (camelCase → snake_case) |
+| Bronze → Silver | `populate_feed_entry_inactive_events.sql`, `feed_entries.sql` (fact), merge SQL for dimension upserts | Semistructured JSON unnesting (`_create_dim_table_from_semistructured`), ACTIVE filtering, deduplication, column normalization (camelCase → snake_case) |
 | Silver → Gold | All aggregation SQL (`counts_by_day`, `counts_by_region_day`, `keyword_occurrences_by_day`) | Executes stored SQL |
 
 **SQL** — Fact extraction, dimension merges, all gold aggregations. Best for relational operations: joins, filters, GROUP BY. Logic lives in `src/job_skill_demand/sql/`.

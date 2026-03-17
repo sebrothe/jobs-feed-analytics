@@ -7,6 +7,14 @@ WITH filtered_entries AS (
         ) AS row_number
     FROM bronze.feed_entries_and_ad_content
     WHERE status = 'ACTIVE'
+),
+entries_with_inactive AS (
+    SELECT
+        fe.*,
+        ie.sist_endret AS when_inactive
+    FROM filtered_entries fe
+    LEFT JOIN bronze.feed_entry_inactive_events ie ON fe.uuid = ie.uuid
+    WHERE fe.row_number = 1
 )
 
 INSERT INTO silver.feed_entries (
@@ -15,6 +23,7 @@ INSERT INTO silver.feed_entries (
     status,
     published,
     expires,
+    when_inactive,
     updated,
     title,
     description,
@@ -40,6 +49,7 @@ SELECT
     status,
     ad_content_published AS published,
     ad_content_expires AS expires,
+    when_inactive,
     ad_content_updated AS updated,
     ad_content_title AS title,
     ad_content_description AS description,
@@ -59,14 +69,14 @@ SELECT
     COALESCE(CAST(ad_content_positioncount AS INT), 0) AS positioncount,
     ad_content_sector AS sector
 
-FROM filtered_entries
-WHERE row_number = 1
+FROM entries_with_inactive
 
 ON CONFLICT (uuid) DO UPDATE SET
     sist_endret = EXCLUDED.sist_endret,
     status = EXCLUDED.status,
     published = EXCLUDED.published,
     expires = EXCLUDED.expires,
+    when_inactive = EXCLUDED.when_inactive,
     updated = EXCLUDED.updated,
     title = EXCLUDED.title,
     description = EXCLUDED.description,
