@@ -89,6 +89,10 @@ class TestBronzeToSilver:
 
         bronze_to_silver(con)
 
-        mock_execute_sql.assert_called_once()
+        assert mock_execute_sql.call_count == 2
+        mock_execute_sql.assert_any_call(
+            con=con, sql_file_name="populate_feed_entry_inactive_events.sql"
+        )
+        mock_execute_sql.assert_any_call(con=con, sql_file_name="feed_entries.sql")
         mock_read_sql.assert_called_once()
         mock_extract.assert_called_once()

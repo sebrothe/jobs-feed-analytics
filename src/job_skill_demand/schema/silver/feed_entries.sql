@@ -1,9 +1,11 @@
+-- For existing deployments: ALTER TABLE silver.feed_entries ADD COLUMN IF NOT EXISTS when_inactive TIMESTAMPTZ;
 CREATE TABLE IF NOT EXISTS silver.feed_entries (
     uuid TEXT PRIMARY KEY,
     sist_endret TIMESTAMPTZ,
     status TEXT,
     published TIMESTAMPTZ,
     expires TIMESTAMPTZ,
+    when_inactive TIMESTAMPTZ,
     updated TIMESTAMPTZ,
     title TEXT,
     description TEXT,

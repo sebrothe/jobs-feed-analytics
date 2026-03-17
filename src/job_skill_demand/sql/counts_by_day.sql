@@ -26,7 +26,10 @@ stock_per_day AS (
     INNER JOIN silver.feed_entries fe
         ON fe.published IS NOT NULL
        AND CAST(fe.published AS DATE) <= ds.day
-       AND (fe.expires IS NULL OR CAST(fe.expires AS DATE) >= ds.day)
+       AND (
+           COALESCE(fe.when_inactive, fe.expires) IS NULL
+           OR CAST(COALESCE(fe.when_inactive, fe.expires) AS DATE) >= ds.day
+       )
     GROUP BY ds.day
 )
 INSERT INTO gold.counts_by_day (

@@ -150,16 +150,24 @@ class TestIngestFeedEntriesIntegration:
 
     @patch("job_skill_demand.pipeline.feed_ingestion.list_entries_to_fetch_from_db")
     @patch("job_skill_demand.pipeline.feed_ingestion._fetch_feed_url")
+    @patch("job_skill_demand.pipeline.feed_ingestion._execute_sql_merge")
     @patch("job_skill_demand.pipeline.feed_ingestion._flush_data")
     def test_ingest_feed_entries_skips_non_active(
-        self, mock_flush, mock_fetch, mock_list_entries
+        self, mock_flush, mock_execute_merge, mock_fetch, mock_list_entries
     ):
-        mock_list_entries.return_value = [{"url": "/api/entry/1"}]
+        mock_list_entries.return_value = [
+            {
+                "url": "/api/entry/1",
+                "uuid": "uuid1",
+                "sist_endret": "2026-03-06",
+            }
+        ]
 
         mock_response = MagicMock()
         mock_response.json.return_value = {
             "uuid": "uuid1",
             "status": "INACTIVE",
+            "sist_endret": "2026-03-06",
             "ad_content": {"title": "Test Job"},
         }
         mock_response.headers = {"date": "Fri, 06 Mar 2026 10:45:10 GMT"}
@@ -175,3 +183,10 @@ class TestIngestFeedEntriesIntegration:
 
         mock_fetch.assert_called_once()
         mock_flush.assert_not_called()
+        mock_execute_merge.assert_called_once()
+        call_kwargs = mock_execute_merge.call_args.kwargs
+        assert call_kwargs["sql_file_name"] == "merge_inactive_events_from_temp.sql"
+        df = call_kwargs["df"]
+        assert len(df) == 1
+        assert df.iloc[0]["uuid"] == "uuid1"
+        assert df.iloc[0]["sist_endret"] == "2026-03-06"

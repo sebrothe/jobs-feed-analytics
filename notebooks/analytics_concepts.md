@@ -47,7 +47,9 @@ Flow metrics count postings and positions *published* during a given day or mont
 Stock metrics sum all postings and positions that were *live* on a given day. The reference is `day` (from `generate_series`). A posting is active on day x if:
 
 - `published <= day`
-- `expires IS NULL` OR `expires >= day`
+- Effective end is null or on/after day: `COALESCE(when_inactive, expires) IS NULL` OR `COALESCE(when_inactive, expires) >= day`
+
+The **effective end** uses `when_inactive` (when we observed the posting as INACTIVE in the feed) if available, otherwise `expires`. The `when_inactive` column is populated from `bronze.feed_entry_inactive_events`, which records when we first saw a posting with `status = 'INACTIVE'` in the feed pages — only for entries we have data on (i.e., that exist in bronze and were ACTIVE when we fetched them).
 
 - **Tables:** `gold.counts_by_day`, `gold.counts_by_region_day`, `gold.keyword_occurrences_by_day` (stock columns: `active_job_postings`, `active_vacant_positions`)
 
@@ -109,7 +111,7 @@ Flow = new postings published each day. Stock = cumulative active postings at ea
 | `silver.occupations` | `ad_content_occupation_categories` | One row per posting | `uuid` |
 | `silver.categories` | `ad_content_category_list` | One row per posting per `category_type` | `uuid`, `category_type` |
 
-**Fact table:** `silver.feed_entries` (uuid, sist_endret, published, expires, positioncount, title, description, …)
+**Fact table:** `silver.feed_entries` (uuid, sist_endret, published, expires, when_inactive, positioncount, title, description, …)
 
 ### 4.1 work_locations
 
