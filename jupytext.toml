@@ -1,3 +1,4 @@
 # Jupytext configuration: notebooks as Python scripts for version control
 # See https://jupytext.readthedocs.io/en/latest/config.html
-formats = "notebooks///py:percent"
+# Pairs ipynb with py:percent in the same folder. Saving either file updates both.
+formats = "ipynb,py:percent"

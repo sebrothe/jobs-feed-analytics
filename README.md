@@ -35,7 +35,7 @@ This platform showcases **end-to-end data engineering** — from raw API ingesti
 | **Idempotent writes** | SQL `ON CONFLICT ... DO UPDATE` for safe re-runs and backfills |
 | **Incremental processing** | Watermark-based resume; conditional GET (304) to skip unchanged pages |
 | **Schema design** | Fact and dimension tables; unnesting semistructured JSON into relational models |
-| **Flow vs stock metrics** | Published counts (flow) and active-at-month counts (stock) for accurate trend analysis |
+| **Flow vs stock metrics** | Published counts (flow) and active-at-day counts (stock) for accurate trend analysis |
 | **Testability** | Unit and integration tests; 80% coverage enforced; nox + pre-commit |
 | **Operational readiness** | Airflow DAGs, Docker Compose, CI/CD (GitHub Actions), type hints (mypy) |
 
@@ -65,8 +65,8 @@ NAV PAM Stilling API
         │
         ▼
 ┌───────────────┐    Flow metrics (published per day/month)
-│     GOLD      │    Stock metrics (active openings per month)
-│ (aggregated)  │    Keyword trends (AI, cloud, tools by month)
+│     GOLD      │    Stock metrics (active openings per day)
+│ (aggregated)  │    Keyword trends (AI, cloud, tools by day)
 └───────────────┘    Regional breakdowns
         │
         ▼
@@ -101,9 +101,36 @@ Dimension tables are built by unnesting semistructured columns in pandas, regist
 
 Aggregations for analytics and dashboards:
 
-- **Flow metrics** (by published date): `gold.aggregated_counts`, `gold.counts_by_region` — job postings and positions *published* during each day/month
-- **Stock metrics** (active at month x): `gold.active_counts_by_month`, `gold.active_counts_by_region_month` — postings that were *live/open* during each month
-- **Keyword analytics**: `gold.keyword_occurrences_by_month` — counts of active postings mentioning AI terms, cloud platforms (Databricks, Azure, AWS, GCP, Snowflake), or skills (dbt, SQL, Python, ETL, ELT) in title or description, by month
+- **Flow + stock metrics** (by day): `gold.counts_by_day` — job postings and positions *published* each day (flow) and *active* each day (stock)
+- **Flow + stock by region**: `gold.counts_by_region_day` — same metrics by day and county
+- **Keyword analytics**: `gold.keyword_occurrences_by_day` — flow and stock counts of postings mentioning AI terms, cloud platforms (Databricks, Azure, AWS, GCP, Snowflake), or skills (dbt, SQL, Python, ETL, ELT) in title or description
+
+---
+
+## Pipeline Implementation: SQL vs Python
+
+Transformations are split between SQL and Python:
+
+| Layer | SQL | Python (pipeline) |
+|-------|-----|-------------------|
+| Bronze → Silver | `feed_entries.sql` (fact), merge SQL for dimension upserts | Semistructured JSON unnesting (`_create_dim_table_from_semistructured`), ACTIVE filtering, deduplication, column normalization (camelCase → snake_case) |
+| Silver → Gold | All aggregation SQL (`counts_by_day`, `counts_by_region_day`, `keyword_occurrences_by_day`) | Executes stored SQL |
+
+**SQL** — Fact extraction, dimension merges, all gold aggregations. Best for relational operations: joins, filters, GROUP BY. Logic lives in `src/job_skill_demand/sql/`.
+
+**Python** — Transformation logic that SQL handles poorly: parsing semistructured string representations of nested JSON, unnesting into flat rows. Pandas allows more complex data reshaping than SQL when the source format is irregular (e.g. API responses with embedded dicts-in-list strings). Also: API calls, ACTIVE filtering, deduplication, and column normalization (camelCase → snake_case).
+
+**Guideline:** Aggregations, joins, filters → SQL. Semistructured/nested parsing → Python (pandas). API calls → Python. New gold metric → add SQL file, call from `aggregation.py`. If it belongs in a gold table and will be reused, put it in SQL; if it involves complex parsing of irregular data, use Python/pandas.
+
+### How Python Executes SQL (SQLAlchemy + pandas)
+
+The pipeline uses **SQLAlchemy** for database connections and execution, and **pandas** for data exchange:
+
+- **Stored SQL execution** — SQL files in `src/job_skill_demand/sql/` are read and executed via `con.execute(text(sql_content))`. Parameter binding (e.g. `:schema`, `:table`) is supported for templates.
+- **DataFrame → database** — Pandas `df.to_sql()` registers a DataFrame as a temporary table. The pipeline stages data in a temp table, then runs a merge SQL template that `INSERT ... SELECT` or `INSERT ... ON CONFLICT` from the temp table into the target.
+- **Database → DataFrame** — `pd.read_sql_table()` or `pd.read_sql_query()` loads tables or query results into DataFrames for Python-side transformation (e.g. loading bronze, filtering ACTIVE, unnesting nested columns).
+
+SQL logic stays in SQL files; Python orchestrates execution and bridges between pandas (for complex reshaping) and the database (for relational operations and persistence).
 
 ---
 
@@ -159,6 +186,8 @@ Then open the Airflow UI and trigger the `job_skill_demand_ingest` DAG to ingest
 ## Notebooks
 
 Notebooks live in `notebooks/` as Python scripts (`.py`) for version control, using [Jupytext](https://jupytext.readthedocs.io/) with the `py:percent` format. Naming convention: `{audience}_{topic}.py`.
+
+**Analytics reference:** See [notebooks/analytics_concepts.md](notebooks/analytics_concepts.md) for how to interpret the data (job postings vs vacancies, flow vs stock, reference points, dimension tables, joins, filters) and guidelines for creating analyst notebooks.
 
 | Notebook | Audience | Purpose |
 |----------|----------|---------|
