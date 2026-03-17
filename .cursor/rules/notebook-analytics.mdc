@@ -1,0 +1,18 @@
+---
+description: "Analytics concepts and notebook development guidelines"
+globs: ["notebooks/**/*.py"]
+alwaysApply: false
+---
+
+# Notebook Analytics Guidelines
+
+When creating or modifying analyst notebooks in this project, **read and follow** [notebooks/analytics_concepts.md](notebooks/analytics_concepts.md).
+
+That document defines:
+
+- Job postings vs job vacancies
+- Flow, stock, and reference point metrics
+- Dimension tables, joins, and filters
+- Guidelines for notebook development (metric types, naming, documentation)
+
+Use the correct terminology and metric types. Document in markdown cells whether charts show flow or stock (and which reference point if applicable).

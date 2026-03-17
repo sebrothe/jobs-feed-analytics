@@ -1,6 +1,7 @@
 # ---
 # jupyter:
 #   jupytext:
+#     formats: ipynb,py:percent
 #     text_representation:
 #       extension: .py
 #       format_name: percent
@@ -61,9 +62,18 @@ with engine.connect() as con:
 
 # %%
 gold_tables = [
-    "gold.counts_by_region",
-    "gold.aggregated_counts_by_region",
+    "gold.counts_by_day",
+    "gold.counts_by_region_day",
+    "gold.keyword_occurrences_by_day",
+    # Legacy
     "gold.aggregated_counts",
+    "gold.active_counts_by_day",
+    "gold.counts_by_region",
+    "gold.active_counts_by_region_day",
+    "gold.aggregated_counts_by_region",
+    "gold.active_counts_by_month",
+    "gold.active_counts_by_region_month",
+    "gold.keyword_occurrences_by_month",
 ]
 
 with engine.connect() as con:
@@ -79,3 +89,5 @@ with engine.connect() as con:
 # %%
 with engine.begin() as con:
     bootstrap_database(con)
+
+# %%

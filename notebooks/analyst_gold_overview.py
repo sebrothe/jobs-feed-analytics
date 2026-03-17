@@ -1,6 +1,7 @@
 # ---
 # jupyter:
 #   jupytext:
+#     formats: ipynb,py:percent
 #     text_representation:
 #       extension: .py
 #       format_name: percent
@@ -40,19 +41,19 @@ engine = create_engine(
 # %% [markdown]
 # ## 1. Active Job Postings and Vacant Positions (last 12 months)
 #
-# Stock metrics: postings that were *live/open* during each month (published before end of month, not yet expired at start of month).
+# Stock metrics: postings that were *live/open* on each day (published on or before that day, not yet expired; NULL expires = never). Shown as last-day-of-month snapshot per month.
 
 # %%
 with engine.connect() as con:
     df_active = pd.read_sql_query(
         text("""
-            SELECT
-                month,
+            SELECT DISTINCT ON (date_trunc('month', day)::date)
+                date_trunc('month', day)::date AS month,
                 active_job_postings,
                 active_vacant_positions
-            FROM gold.active_counts_by_month
-            WHERE month >= CURRENT_DATE - INTERVAL '12 months'
-            ORDER BY month
+            FROM gold.counts_by_day
+            WHERE day >= CURRENT_DATE - INTERVAL '12 months'
+            ORDER BY date_trunc('month', day)::date, day DESC
         """),
         con,
     )
@@ -89,12 +90,12 @@ with engine.connect() as con:
     df_counts = pd.read_sql_query(
         text("""
             SELECT
-                date_trunc('month', published)::date AS month,
+                date_trunc('month', day)::date AS month,
                 SUM(total_job_postings) AS total_job_postings,
                 SUM(total_positions) AS total_positions
-            FROM gold.aggregated_counts
-            WHERE published >= CURRENT_DATE - INTERVAL '12 months'
-            GROUP BY date_trunc('month', published)
+            FROM gold.counts_by_day
+            WHERE day >= CURRENT_DATE - INTERVAL '12 months'
+            GROUP BY date_trunc('month', day)
             ORDER BY month
         """),
         con,
@@ -165,8 +166,8 @@ with engine.connect() as con:
                 county,
                 SUM(total_job_postings) AS total_job_postings,
                 SUM(total_vacancies) AS total_vacancies
-            FROM gold.counts_by_region
-            WHERE published >= CURRENT_DATE - INTERVAL '12 months'
+            FROM gold.counts_by_region_day
+            WHERE day >= CURRENT_DATE - INTERVAL '12 months'
             GROUP BY county
             ORDER BY total_job_postings DESC
         """),
@@ -190,9 +191,9 @@ fig.update_layout(height=500, showlegend=False, yaxis=dict(categoryorder="total 
 fig.show()
 
 # %% [markdown]
-# ### 2a. Regional Active Postings (latest month)
+# ### 2a. Regional Active Postings (latest day)
 #
-# Active job postings by county (stock metric, snapshot at latest month).
+# Active job postings by county (stock metric, snapshot at latest day).
 
 # %%
 with engine.connect() as con:
@@ -202,8 +203,8 @@ with engine.connect() as con:
                 county,
                 active_job_postings,
                 active_vacant_positions
-            FROM gold.active_counts_by_region_month
-            WHERE month = (SELECT MAX(month) FROM gold.active_counts_by_region_month)
+            FROM gold.counts_by_region_day
+            WHERE day = (SELECT MAX(day) FROM gold.counts_by_region_day)
             ORDER BY active_job_postings DESC
         """),
         con,
@@ -215,7 +216,7 @@ fig = px.bar(
     x="active_job_postings",
     y="county",
     orientation="h",
-    title="Top 15 counties by active job postings (latest month)",
+    title="Top 15 counties by active job postings (latest day)",
     labels={"active_job_postings": "Active job postings"},
     color_discrete_sequence=["#9b59b6"],
 )
@@ -243,8 +244,8 @@ with engine.connect() as con:
     df_map = pd.read_sql_query(
         text("""
             SELECT county, SUM(total_job_postings) AS total_job_postings
-            FROM gold.counts_by_region
-            WHERE published >= CURRENT_DATE - INTERVAL '12 months'
+            FROM gold.counts_by_region_day
+            WHERE day >= CURRENT_DATE - INTERVAL '12 months'
             GROUP BY county
         """),
         con,
@@ -306,24 +307,24 @@ with engine.connect() as con:
     summary_flow = pd.read_sql_query(
         text("""
             SELECT
-                COUNT(DISTINCT date_trunc('month', published)) AS months_with_data,
-                MIN(published) AS first_date,
-                MAX(published) AS last_date,
+                COUNT(DISTINCT date_trunc('month', day)) AS months_with_data,
+                MIN(day) AS first_date,
+                MAX(day) AS last_date,
                 SUM(total_job_postings) AS total_postings_published,
                 SUM(total_positions) AS total_vacancies_published
-            FROM gold.aggregated_counts
-            WHERE published >= CURRENT_DATE - INTERVAL '12 months'
+            FROM gold.counts_by_day
+            WHERE day >= CURRENT_DATE - INTERVAL '12 months'
         """),
         con,
     )
     summary_active = pd.read_sql_query(
         text("""
             SELECT
-                month AS latest_month,
+                day AS latest_day,
                 active_job_postings,
                 active_vacant_positions
-            FROM gold.active_counts_by_month
-            WHERE month = (SELECT MAX(month) FROM gold.active_counts_by_month)
+            FROM gold.counts_by_day
+            WHERE day = (SELECT MAX(day) FROM gold.counts_by_day)
         """),
         con,
     )
@@ -334,15 +335,24 @@ display(summary_active.T)
 # %% [markdown]
 # ## 5. Keyword Trends in Job Descriptions (last 12 months)
 #
-# Active job postings that mention keywords in title or description. Stock metrics: postings *live* during each month.
+# Active job postings that mention keywords in title or description. Stock metrics: postings *live* on each day. Shown as last-day-of-month snapshot per month.
 
 # %%
 with engine.connect() as con:
     df_keywords = pd.read_sql_query(
         text("""
             SELECT month, keyword, active_job_postings, active_vacant_positions
-            FROM gold.keyword_occurrences_by_month
-            WHERE month >= CURRENT_DATE - INTERVAL '12 months'
+            FROM (
+                SELECT
+                    date_trunc('month', day)::date AS month,
+                    keyword,
+                    active_job_postings,
+                    active_vacant_positions,
+                    ROW_NUMBER() OVER (PARTITION BY date_trunc('month', day), keyword ORDER BY day DESC) AS rn
+                FROM gold.keyword_occurrences_by_day
+                WHERE day >= CURRENT_DATE - INTERVAL '12 months'
+            ) sub
+            WHERE rn = 1
             ORDER BY month, keyword
         """),
         con,
@@ -385,7 +395,7 @@ fig_cloud.show()
 
 # %%
 # Skills (including AI) time series
-skill_keywords = ["AI", "dbt", "SQL", "Python", "ETL", "ELT"]
+skill_keywords = ["AI", "dbt", "SQL", "Python", "ETL/ELT", "Spark", "BigQuery", "Kafka"]
 df_skills = df_keywords[df_keywords["keyword"].isin(skill_keywords)]
 
 fig_skills = go.Figure()
