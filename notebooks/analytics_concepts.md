@@ -51,7 +51,7 @@ Stock metrics sum all postings and positions that were *live* on a given day. Th
 
 The **effective end** uses `when_inactive` (when we observed the posting as INACTIVE in the feed) if available, otherwise `expires`. The `when_inactive` column is populated from `bronze.feed_entry_inactive_events`, which records when we first saw a posting with `status = 'INACTIVE'` in the feed pages — only for entries we have data on (i.e., that exist in bronze and were ACTIVE when we fetched them).
 
-- **Tables:** `gold.counts_by_day`, `gold.counts_by_region_day`, `gold.keyword_occurrences_by_day` (stock columns: `active_job_postings`, `active_vacant_positions`)
+- **Tables:** `gold.counts_by_day`, `gold.counts_by_region_day`, `gold.keyword_occurrences_by_month` (stock columns: `active_job_postings`, `active_vacant_positions`)
 
 ### Reference point — Choosing a snapshot day for stock
 
@@ -161,7 +161,9 @@ All gold tables include both flow and stock metrics where the grain allows.
 |-------|---------|-------------|-------------|
 | `gold.counts_by_day` | Flow + stock | Day | day, total_job_postings, total_positions (flow), active_job_postings, active_vacant_positions (stock) |
 | `gold.counts_by_region_day` | Flow + stock | Day × county | day, county, total_job_postings, total_vacancies (flow), active_job_postings, active_vacant_positions (stock) |
-| `gold.keyword_occurrences_by_day` | Flow + stock | Day × keyword | day, keyword, total_job_postings, total_positions (flow), active_job_postings, active_vacant_positions (stock) |
+| `gold.keyword_occurrences_by_month` | Flow + stock | Month × keyword | month, keyword, total_job_postings, total_positions (flow), active_job_postings, active_vacant_positions (stock) |
+
+**Keyword groups** (used in analyst notebooks): Cloud Providers, Storage & Compute, Databases, Ingestion, Orchestration, Analytics & BI, Product Analytics, Data Governance, ML/AI, Infrastructure, Languages. Keywords are matched in description only via `gold.keyword_patterns`.
 
 ---
 

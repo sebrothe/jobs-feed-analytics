@@ -66,7 +66,7 @@ NAV PAM Stilling API
         ▼
 ┌───────────────┐    Flow metrics (published per day/month)
 │     GOLD      │    Stock metrics (active openings per day)
-│ (aggregated)  │    Keyword trends (AI, cloud, tools by day)
+│ (aggregated)  │    Keyword trends (11 category groups by day)
 └───────────────┘    Regional breakdowns
         │
         ▼
@@ -103,7 +103,7 @@ Aggregations for analytics and dashboards:
 
 - **Flow + stock metrics** (by day): `gold.counts_by_day` — job postings and positions *published* each day (flow) and *active* each day (stock)
 - **Flow + stock by region**: `gold.counts_by_region_day` — same metrics by day and county
-- **Keyword analytics**: `gold.keyword_occurrences_by_day` — flow and stock counts of postings mentioning AI terms, cloud platforms (Databricks, Azure, AWS, GCP, Snowflake), or skills (dbt, SQL, Python, ETL, ELT) in title or description
+- **Keyword analytics**: `gold.keyword_occurrences_by_month` — flow and stock counts of postings mentioning keywords in description (via `gold.keyword_patterns`), grouped by: Cloud Providers, Storage & Compute, Databases, Ingestion, Orchestration, Analytics & BI, Product Analytics, Data Governance, ML/AI, Infrastructure, Languages
 
 ---
 
@@ -114,7 +114,7 @@ Transformations are split between SQL and Python:
 | Layer | SQL | Python (pipeline) |
 |-------|-----|-------------------|
 | Bronze → Silver | `populate_feed_entry_inactive_events.sql`, `feed_entries.sql` (fact), merge SQL for dimension upserts | Semistructured JSON unnesting (`_create_dim_table_from_semistructured`), ACTIVE filtering, deduplication, column normalization (camelCase → snake_case) |
-| Silver → Gold | All aggregation SQL (`counts_by_day`, `counts_by_region_day`, `keyword_occurrences_by_day`) | Executes stored SQL |
+| Silver → Gold | All aggregation SQL (`counts_by_day`, `counts_by_region_day`, `keyword_occurrences_by_month`) | Executes stored SQL |
 
 **SQL** — Fact extraction, dimension merges, all gold aggregations. Best for relational operations: joins, filters, GROUP BY. Logic lives in `src/job_skill_demand/sql/`.
 
@@ -191,7 +191,7 @@ Notebooks live in `notebooks/` as Python scripts (`.py`) for version control, us
 
 | Notebook | Audience | Purpose |
 |----------|----------|---------|
-| `analyst_gold_overview.py` | Analysts | High-level visualization of aggregated job market data. Flow and stock metrics, regional distribution, keyword trends (AI, cloud, skills). |
+| `analyst_gold_overview.py` | Analysts | High-level visualization of aggregated job market data. Flow and stock metrics, regional distribution, keyword trends by category (grouped bar charts). |
 | `analyst_silver_explorer.py` | Analysts | Exploratory analysis of the silver layer — data shape, coverage, and basic patterns. |
 | `analyst_silver_deep_dive.py` | Analysts | In-depth analytics — job market dynamics, geographic patterns, occupation demand, skill taxonomy usage. |
 | `admin_db_operations.py` | Platform admins | Schema bootstrap, DDL refresh, and server checks. |

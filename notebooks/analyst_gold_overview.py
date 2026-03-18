@@ -333,89 +333,133 @@ display(summary_flow.T)
 display(summary_active.T)
 
 # %% [markdown]
-# ## 5. Keyword Trends in Job Descriptions (last 12 months)
+# ## 5. Keyword Trends in Job Descriptions (latest month)
 #
-# Active job postings that mention keywords in title or description. Stock metrics: postings *live* on each day. Shown as last-day-of-month snapshot per month.
+# Active job positions (vacancies) that mention keywords in description. Stock metrics: positions *live* on last day of month. Bar charts by category group.
+
+# %%
+KEYWORD_GROUPS = {
+    "Cloud Providers": ["AWS", "GCP", "Azure"],
+    "Storage & Compute": [
+        "Snowflake", "BigQuery", "Redshift", "Fabric", "Delta Lake",
+        "Apache Iceberg", "Apache Hudi", "Spark", "Hadoop", "Databricks", "Trino / Presto",
+    ],
+    "Databases": ["Postgres", "Microsoft SQL Server", "MySQL", "ClickHouse", "DuckDB"],
+    "Ingestion": ["Fivetran", "dlt", "Airbyte", "Stitch", "Kafka", "Debezium"],
+    "Orchestration": ["dbt", "Airflow", "Dagster", "Prefect"],
+    "Analytics & BI": [
+        "Power BI", "Tableau", "Metabase", "Qlik", "Looker",
+        "Apache Superset", "Grafana",
+    ],
+    "Product Analytics": ["Mixpanel", "Growthbook", "Amplitude", "PostHog", "Optimizely"],
+    "Data Governance": [
+        "Great Expectations", "Monte Carlo", "Datafold", "Alation", "Collibra",
+    ],
+    "ML/AI": ["MLflow", "SageMaker", "Vertex AI", "Azure ML", "PyTorch"],
+    "Infrastructure": ["Docker", "Kubernetes", "Terraform", "Git / GitHub"],
+    "Languages": ["Python", "SQL", "Scala"],
+}
 
 # %%
 with engine.connect() as con:
     df_keywords = pd.read_sql_query(
         text("""
             SELECT month, keyword, active_job_postings, active_vacant_positions
-            FROM (
-                SELECT
-                    date_trunc('month', day)::date AS month,
-                    keyword,
-                    active_job_postings,
-                    active_vacant_positions,
-                    ROW_NUMBER() OVER (PARTITION BY date_trunc('month', day), keyword ORDER BY day DESC) AS rn
-                FROM gold.keyword_occurrences_by_day
-                WHERE day >= CURRENT_DATE - INTERVAL '12 months'
-            ) sub
-            WHERE rn = 1
+            FROM gold.keyword_occurrences_by_month
+            WHERE month >= date_trunc('month', CURRENT_DATE - INTERVAL '12 months')::date
             ORDER BY month, keyword
         """),
         con,
     )
 
 df_keywords["month"] = pd.to_datetime(df_keywords["month"])
-df_keywords.head(20)
-
-# %%
-# Latest month: keyword counts comparison
 latest_month = df_keywords["month"].max()
-df_keywords[df_keywords["month"] == latest_month].sort_values(
-    "active_job_postings", ascending=False
-)
+df_latest = df_keywords[df_keywords["month"] == latest_month]
+df_latest.head(20)
 
 # %%
-# Cloud platforms time series
-cloud_keywords = ["Databricks", "Azure", "AWS", "GCP", "Snowflake"]
-df_cloud = df_keywords[df_keywords["keyword"].isin(cloud_keywords)]
+# Matrix view: job positions (vacancies) per category
+# Twoday design system: https://design.twoday.com/design-system-for-products
+from IPython.display import HTML
 
-fig_cloud = go.Figure()
-for kw in df_cloud["keyword"].unique():
-    sub = df_cloud[df_cloud["keyword"] == kw]
-    fig_cloud.add_trace(
-        go.Scatter(
-            x=sub["month"],
-            y=sub["active_job_postings"],
-            name=kw,
-            mode="lines+markers",
-        )
-    )
-fig_cloud.update_layout(
-    title="Cloud platforms in job descriptions (last 12 months)",
-    xaxis_title="Month",
-    yaxis_title="Active job postings",
-    height=400,
-    legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
+HTML(
+    '<link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;700&display=swap" rel="stylesheet">'
 )
-fig_cloud.show()
 
-# %%
-# Skills (including AI) time series
-skill_keywords = ["AI", "dbt", "SQL", "Python", "ETL/ELT", "Spark", "BigQuery", "Kafka"]
-df_skills = df_keywords[df_keywords["keyword"].isin(skill_keywords)]
+n_groups = len(KEYWORD_GROUPS)
+n_rows = 4
+n_cols = 3
 
-fig_skills = go.Figure()
-for kw in df_skills["keyword"].unique():
-    sub = df_skills[df_skills["keyword"] == kw]
-    fig_skills.add_trace(
-        go.Scatter(
-            x=sub["month"],
-            y=sub["active_job_postings"],
-            name=kw,
-            mode="lines+markers",
-        )
-    )
-fig_skills.update_layout(
-    title="Skills in job descriptions (last 12 months)",
-    xaxis_title="Month",
-    yaxis_title="Active job postings",
-    height=400,
-    legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
+# Twoday colors: gray-900 bg, blue-400 bars, white text (WCAG AA)
+TWODAY_BG = "#2B2B2B"
+TWODAY_BAR = "#009CE9"
+TWODAY_TEXT = "#FFFFFF"
+TWODAY_TEXT_SECONDARY = "#E0E0E0"
+TWODAY_GRID = "rgba(255, 255, 255, 0.08)"
+
+fig = make_subplots(
+    rows=n_rows,
+    cols=n_cols,
+    subplot_titles=list(KEYWORD_GROUPS.keys()),
+    vertical_spacing=0.08,
+    horizontal_spacing=0.06,
 )
-fig_skills.show()
+
+for i, (group_name, keywords) in enumerate(KEYWORD_GROUPS.items()):
+    row = i // n_cols + 1
+    col = i % n_cols + 1
+
+    df_group = df_latest[df_latest["keyword"].isin(keywords)].copy()
+    df_group = df_group[df_group["active_vacant_positions"] > 0]
+    df_group = df_group.sort_values("active_vacant_positions", ascending=False)
+    if df_group.empty:
+        continue
+
+    fig.add_trace(
+        go.Bar(
+            x=df_group["keyword"],
+            y=df_group["active_vacant_positions"],
+            name="Job positions",
+            marker_color=TWODAY_BAR,
+            showlegend=(i == 0),
+        ),
+        row=row,
+        col=col,
+    )
+
+# PDF export: A4-ish at 96dpi (794×1123), use 1200×1400 for clarity
+CHART_WIDTH = 1200
+CHART_HEIGHT = 1400
+title_month = latest_month.strftime("%B %Y")
+
+fig.update_layout(
+    width=CHART_WIDTH,
+    height=CHART_HEIGHT,
+    title_text=f"Data engineer tool experience announced by the Norwegian job market in {title_month}",
+    title_font=dict(size=18, family="Libre Franklin, sans-serif", color=TWODAY_TEXT),
+    legend=dict(
+        orientation="h",
+        yanchor="bottom",
+        y=1.02,
+        xanchor="right",
+        x=1,
+        font=dict(color=TWODAY_TEXT),
+    ),
+    font=dict(size=12, family="Libre Franklin, sans-serif", color=TWODAY_TEXT_SECONDARY),
+    paper_bgcolor=TWODAY_BG,
+    plot_bgcolor=TWODAY_BG,
+)
+fig.update_xaxes(
+    tickfont=dict(size=11, color=TWODAY_TEXT),
+    tickangle=0,
+    showgrid=False,
+)
+fig.update_yaxes(
+    tickfont=dict(size=11, color=TWODAY_TEXT_SECONDARY),
+    gridcolor=TWODAY_GRID,
+    tickformat="d",
+)
+fig.update_annotations(font=dict(size=13, family="Libre Franklin, sans-serif", color=TWODAY_TEXT))
+fig.show()
 
 # %%
