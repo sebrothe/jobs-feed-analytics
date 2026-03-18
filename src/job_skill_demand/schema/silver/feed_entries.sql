@@ -1,4 +1,3 @@
--- For existing deployments: ALTER TABLE silver.feed_entries ADD COLUMN IF NOT EXISTS when_inactive TIMESTAMPTZ;
 CREATE TABLE IF NOT EXISTS silver.feed_entries (
     uuid TEXT PRIMARY KEY,
     sist_endret TIMESTAMPTZ,
@@ -25,3 +24,6 @@ CREATE TABLE IF NOT EXISTS silver.feed_entries (
     positioncount INT,
     sector TEXT
 );
+
+-- Additive schema repair for existing deployments (idempotent)
+ALTER TABLE silver.feed_entries ADD COLUMN IF NOT EXISTS when_inactive TIMESTAMPTZ;

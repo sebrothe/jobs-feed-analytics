@@ -153,7 +153,7 @@ The 30-second window was chosen after inspecting the distribution of differences
 
 This project was developed with AI coding agents (Cursor) as part of the engineering workflow. Project conventions (.cursor/rules, AGENTS.md) guide agents toward idiomatic, maintainable code.
 
-AI agents don't replace engineering judgment — they extend what a single engineer can deliver. Architecture, data modeling, and quality standards still require human oversight; agents make it possible to implement them faster and explore more alternatives.
+Architecture, data modeling, and quality standards still require human oversight; agents make it possible to implement them faster and explore more alternatives.
 
 This project is an example of that workflow in practice.
 

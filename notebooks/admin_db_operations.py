@@ -20,9 +20,13 @@
 
 # %%
 import pandas as pd
+from urllib.parse import urljoin
 from sqlalchemy import create_engine, text
 
 from job_skill_demand.pipeline.bootstrap_database import bootstrap_database
+from job_skill_demand.functions.api import _fetch_feed_url
+from job_skill_demand.functions.database import _validate_df
+from job_skill_demand.functions.transform import _standard_colnames
 
 # %%
 engine = create_engine(
@@ -62,16 +66,9 @@ with engine.connect() as con:
 
 # %%
 gold_tables = [
-    "gold.counts_by_region",
-    "gold.aggregated_counts_by_region",
-    "gold.aggregated_counts",
-    "gold.active_counts_by_day",
-    "gold.active_counts_by_region_day",
+    "gold.counts_by_region_day",
+    "gold.counts_by_day",
     "gold.keyword_occurrences_by_day",
-    # Legacy (dropped when migrating from monthly to daily active counts)
-    "gold.active_counts_by_month",
-    "gold.active_counts_by_region_month",
-    "gold.keyword_occurrences_by_month",
 ]
 
 with engine.connect() as con:
@@ -87,5 +84,57 @@ with engine.connect() as con:
 # %%
 with engine.begin() as con:
     bootstrap_database(con)
+
+# %% [markdown]
+# ## Schema drift check
+#
+# Compares NAV API response structure to bronze schema. Fetches sample entries,
+# flattens using the same logic as ingestion, and calls `_validate_df`:
+# - **Missing columns** (API removed fields): raises `ValueError` — investigate.
+# - **Extra columns** (API added fields): logs warning — consider adding to schema.
+#
+# Requires network access and API auth. Run after bootstrap so the bronze table exists.
+
+# %%
+API_BASE_URL = "https://pam-stilling-feed.nav.no"
+FEED_PAGE_URL = "/api/v1/feed"
+SAMPLE_ENTRIES = 2
+
+# %%
+response = _fetch_feed_url(
+    url=urljoin(API_BASE_URL, FEED_PAGE_URL),
+    timeout=60,
+)
+payload = response.json()
+items = payload.get("items", [])
+
+# %%
+entries_sample = []
+for item in items[:SAMPLE_ENTRIES]:
+    entry_url = urljoin(API_BASE_URL, item.get("url", ""))
+    if not entry_url or entry_url == API_BASE_URL:
+        continue
+    entry_response = _fetch_feed_url(url=entry_url, timeout=60)
+    entry_json = entry_response.json()
+    entry_json["date"] = entry_response.headers.get("date")
+    if "ad_content" in entry_json:
+        entry_json["ad_content"].pop("contactList", None)
+    if entry_json.get("status") == "ACTIVE":
+        entries_sample.append(entry_json)
+
+# %%
+if entries_sample:
+    df_sample = pd.json_normalize(entries_sample)
+    df_sample.columns = _standard_colnames(df_sample.columns)
+    with engine.connect() as con:
+        table_columns = _validate_df(
+            con=con,
+            schema_name="bronze",
+            table_name="feed_entries_and_ad_content",
+            df=df_sample,
+        )
+    print(f"Schema drift check passed. {len(table_columns)} columns validated.")
+else:
+    print("No ACTIVE entries in sample; drift check skipped.")
 
 # %%
