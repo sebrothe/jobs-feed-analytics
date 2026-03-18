@@ -1,8 +1,10 @@
-import pandas as pd
 import json
-from sqlalchemy.engine import Connection
-from sqlalchemy import text
 import logging
+import os
+
+import pandas as pd
+from sqlalchemy import text
+from sqlalchemy.engine import Connection
 
 from job_skill_demand.utils.sql_resources import _read_sql
 
@@ -45,27 +47,37 @@ def _validate_df(
     schema_name: str,
     table_name: str,
     df: pd.DataFrame,
+    strict_extra_columns: bool | None = None,
 ) -> list[str]:
     """Validate DataFrame columns against database table schema.
 
     Checks that all required table columns are present in the DataFrame,
-    and warns about extra columns that will be dropped.
+    and warns about extra columns that will be dropped (or raises if strict).
 
     Args:
         con: SQLAlchemy database connection.
         schema_name: Database schema name (e.g., 'bronze').
         table_name: Database table name.
         df: Pandas DataFrame to validate.
+        strict_extra_columns: If True, raise ValueError on extra columns.
+            If None, use env JOBS_FEED_STRICT_SCHEMA (1/true/yes).
+            Defaults to None.
 
     Returns:
         list[str]: List of valid column names that exist in the table schema.
 
     Raises:
-        ValueError: If DataFrame is missing required columns from the schema.
+        ValueError: If DataFrame is missing required columns from the schema,
+            or if strict_extra_columns is True and extra columns are present.
     """
     if df.empty:
         logger.info(f"No data to write into {schema_name}.{table_name}.")
         return []
+
+    if strict_extra_columns is None:
+        strict_extra_columns = os.environ.get(
+            "JOBS_FEED_STRICT_SCHEMA", ""
+        ).lower() in ("1", "true", "yes")
 
     list_columns = _execute_stored_sql(
         con=con,
@@ -86,12 +98,16 @@ def _validate_df(
 
     extra_columns = set(df.columns) - set(table_columns)
     if extra_columns:
+        table_ref = f"{schema_name}.{table_name}"
+        if strict_extra_columns:
+            raise ValueError(
+                f"DataFrame has extra columns not in {table_ref}: {extra_columns}."
+            )
         logger.warning(
-            f"""
-            DataFrame has extra columns not in
-            {schema_name}.{table_name}: {extra_columns}.
-            These will be dropped.
-        """
+            "DataFrame has extra columns not in %s: %s. These will be dropped.",
+            table_ref,
+            extra_columns,
+            extra={"table": table_ref, "columns": list(extra_columns)},
         )
 
     return table_columns

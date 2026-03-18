@@ -1,0 +1,28 @@
+---
+description: "Database administration and PostgreSQL best practices for schema drift"
+globs: ["src/job_skill_demand/schema/**/*.sql", "src/job_skill_demand/sql/**/*.sql", "notebooks/admin_db_operations.py", "**/bootstrap*.py", "**/database.py"]
+alwaysApply: false
+---
+
+# Database Administration
+
+## Schema Drift
+
+- Prefer additive changes (ADD COLUMN) over removals or renames.
+- Embed `ALTER TABLE ... ADD COLUMN IF NOT EXISTS` in DDL files for additive repairs; bootstrap runs them on every DAG run.
+- Use `_validate_df` to validate DataFrames against table schema before writes; fail fast on missing columns, warn on extra.
+
+## DDL Structure
+
+- DDL files: CREATE TABLE IF NOT EXISTS; then ALTER statements for additive repairs.
+- DDL is the single source of truth; bootstrap applies it on every run.
+
+## Postgres Conventions
+
+- Use TIMESTAMPTZ for timestamps; `information_schema` for introspection.
+- Idempotent DDL: `IF NOT EXISTS` for CREATE TABLE, `IF NOT EXISTS` for ADD COLUMN.
+
+## Admin Workflow
+
+- Drop silver/gold tables before DDL refresh when schema changes are breaking; rerun bootstrap and pipeline.
+- For additive changes, bootstrap alone suffices.

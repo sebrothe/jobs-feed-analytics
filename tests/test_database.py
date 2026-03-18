@@ -56,6 +56,24 @@ class TestValidateDf:
         assert result == ["id"]
         assert "extra columns" in caplog.text
 
+    @patch("job_skill_demand.functions.database._execute_stored_sql")
+    def test_validate_df_strict_extra_columns_raises(self, mock_execute):
+        mock_con = MagicMock()
+        df = pd.DataFrame({"id": [1, 2], "name": ["a", "b"]})
+
+        mock_result = MagicMock()
+        mock_result.fetchall.return_value = [("id",)]
+        mock_execute.return_value = mock_result
+
+        with pytest.raises(ValueError, match="extra columns not in"):
+            _validate_df(
+                mock_con,
+                "test_schema",
+                "test_table",
+                df,
+                strict_extra_columns=True,
+            )
+
     def test_validate_df_empty_returns_empty_list(self, caplog):
         """Empty DataFrame should short-circuit without querying schema."""
         mock_con = MagicMock()
