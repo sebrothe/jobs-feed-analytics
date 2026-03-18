@@ -68,7 +68,7 @@ with engine.connect() as con:
 gold_tables = [
     "gold.counts_by_region_day",
     "gold.counts_by_day",
-    "gold.keyword_occurrences_by_day",
+    "gold.keyword_occurrences_by_month",
 ]
 
 with engine.connect() as con:

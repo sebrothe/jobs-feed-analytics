@@ -35,20 +35,20 @@ def aggregate_counts_by_region_day(con: Connection) -> None:
 
 
 def aggregate_keyword_occurrences(con: Connection) -> None:
-    """Aggregate keyword occurrences by day (flow + stock).
+    """Aggregate keyword occurrences by month (flow + stock).
 
-    Populates gold.keyword_occurrences_by_day with counts of postings
-    that mention AI terms, cloud platforms, or tools/skills in title or
-    description. Includes both flow (published that day) and stock
-    (active that day) metrics.
+    Populates gold.keyword_occurrences_by_month with counts of postings
+    that mention keywords in description. Uses gold.keyword_patterns for
+    single-pass matching. Includes flow (published that month) and stock
+    (active on last day of month) metrics.
 
     Args:
         con: SQLAlchemy database connection with execute permissions.
 
     Returns:
-        None. Aggregation results written to gold.keyword_occurrences_by_day.
+        None. Aggregation results written to gold.keyword_occurrences_by_month.
     """
-    _execute_stored_sql(con=con, sql_file_name="keyword_occurrences_by_day.sql")
+    _execute_stored_sql(con=con, sql_file_name="keyword_occurrences_by_month.sql")
 
 
 def aggregate_daily_counts(con: Connection) -> None:
@@ -68,7 +68,7 @@ def aggregate_by_region(con: Connection) -> None:
 
 
 def aggregate_active_counts(con: Connection) -> None:
-    """Aggregate keyword occurrences by day (legacy entry point).
+    """Aggregate keyword occurrences by month (legacy entry point).
 
     Calls aggregate_keyword_occurrences for backward compatibility with the DAG.
     Counts by day and region are populated by aggregate_daily_counts and
